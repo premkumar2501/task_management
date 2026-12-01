@@ -21,6 +21,6 @@
     "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/types/express/index.d.ts"],
   "exclude": ["node_modules", "dist", "src/**/*.test.ts"]
 }

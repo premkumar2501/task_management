@@ -4,20 +4,30 @@ Backend setup using Express 5, TypeScript, PostgreSQL, Prisma 7, Zod, bcrypt, js
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and set a PostgreSQL connection URL and a random JWT secret with at least 32 characters.
+1. Copy `.env.example` to `.env` and set a PostgreSQL connection URL, a random JWT secret with at least 32 characters, and a private seed password.
 2. Install dependencies with `npm install`.
-3. Generate the Prisma client with `npm run prisma:generate`.
-4. Start the development server with `npm run dev`.
+3. Generate the Prisma client with `npm run prisma:generate` (also run automatically by dev/build).
+4. Create/apply the initial schema migration with `npm run prisma:migrate`.
+5. Populate sample records with `npm run prisma:seed`.
+6. Start the development server with `npm run dev`.
 
 The server validates its environment on startup and exposes `GET /health` as a basic readiness check.
 
+## Authentication
+
+- `POST /api/auth/signup` accepts `{ "name": "...", "email": "...", "password": "..." }`.
+- `POST /api/auth/login` accepts `{ "email": "...", "password": "..." }`.
+- Both routes return a user object without its password hash and a signed JWT. Passwords must be at least 8 characters and no more than 72 UTF-8 bytes.
+- Authenticated routes can use the `authenticate` middleware; it sets the verified `{ id, email }` claims on `req.user`.
+
 ## Commands
 
-- `npm run build` compiles the strictly typed TypeScript source.
+- `npm run build` generates the Prisma client and compiles the strictly typed source and seed.
 - `npm test` runs the Vitest suite.
+- `npm run prisma:seed` runs the idempotent demo seed script.
 - `npm run prisma:validate` validates the Prisma schema.
 - `npm run prisma:migrate` creates/applies a development migration.
 - `npm run prisma:deploy` applies migrations in deployment environments.
 - `npm run prisma:studio` opens Prisma Studio.
 
-The Prisma schema is intentionally a setup shell; application models and API modules can be added as their requirements are defined.
+The Prisma schema defines users, owned projects, project tasks, task status, and priority. The seed script upserts demo users/projects/tasks and hashes its required `SEED_PASSWORD` with bcrypt.
