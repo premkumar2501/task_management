@@ -6,7 +6,8 @@ import type {
   UpdateTaskInput,
 } from "../validators/task.validator.js";
 import { HttpError } from "../utils/http-error.js";
-import { assertProjectOwner } from "./project.service.js";
+import projectController from "../controllers/project.controller.js";
+import authService from "./auth.service.js";
 
 const taskSelect = {
   id: true,
@@ -33,8 +34,7 @@ async function assertAssigneeExists(
   if (assignedToId === null) {
     return;
   }
-
-  const user = await prisma.user.findUnique({
+  const user = await authService.getUserById({
     where: { id: assignedToId },
     select: { id: true },
   });
@@ -63,11 +63,8 @@ async function assertTaskOwner(taskId: string, userId: string): Promise<void> {
   }
 }
 
-export async function createTask(
-  userId: string,
-  input: CreateTaskInput,
-) {
-  await assertProjectOwner(input.projectId, userId);
+async function createTask(userId: string, input: CreateTaskInput) {
+  await projectController.isProjectExist(input.projectId, userId);
   await assertAssigneeExists(input.assignedTo ?? null);
 
   const data: Prisma.TaskUncheckedCreateInput = {
@@ -90,23 +87,34 @@ export async function createTask(
   });
 }
 
-export async function getTasks(
+async function fetchTasks(
   userId: string,
-  filters: TaskQuery,
+  filters: TaskQuery & { projectId?: string },
 ) {
-  let dueDateFilter: Prisma.DateTimeFilter | undefined;
+  const dueDateFilter: Prisma.DateTimeFilter = {};
   if (filters.dueDate) {
     const startOfDay = new Date(`${filters.dueDate}T00:00:00.000Z`);
     const startOfNextDay = new Date(startOfDay);
     startOfNextDay.setUTCDate(startOfNextDay.getUTCDate() + 1);
-    dueDateFilter = { gte: startOfDay, lt: startOfNextDay };
+    dueDateFilter.gte = startOfDay;
+    dueDateFilter.lt = startOfNextDay;
+  }
+  if (filters.dueBefore) {
+    const endOfDay = new Date(`${filters.dueBefore}T00:00:00.000Z`);
+    endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+    if (!dueDateFilter.lt || endOfDay < dueDateFilter.lt) {
+      dueDateFilter.lt = endOfDay;
+    }
   }
 
   const where: Prisma.TaskWhereInput = {
     project: { ownerId: userId },
+    ...(filters.projectId ? { projectId: filters.projectId } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
-    ...(dueDateFilter ? { dueDate: dueDateFilter } : {}),
+    ...(Object.keys(dueDateFilter).length > 0
+      ? { dueDate: dueDateFilter }
+      : {}),
     ...(filters.search
       ? { title: { contains: filters.search, mode: "insensitive" } }
       : {}),
@@ -135,7 +143,7 @@ export async function getTasks(
   };
 }
 
-export async function getTask(taskId: string, userId: string) {
+async function getTask(taskId: string, userId: string) {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     select: {
@@ -163,7 +171,7 @@ export async function getTask(taskId: string, userId: string) {
   };
 }
 
-export async function updateTask(
+async function updateTask(
   taskId: string,
   userId: string,
   input: UpdateTaskInput,
@@ -194,10 +202,15 @@ export async function updateTask(
   });
 }
 
-export async function deleteTask(
-  taskId: string,
-  userId: string,
-): Promise<void> {
+async function deleteTask(taskId: string, userId: string): Promise<void> {
   await assertTaskOwner(taskId, userId);
   await prisma.task.delete({ where: { id: taskId } });
 }
+
+export default {
+  createTask,
+  fetchTasks,
+  getTask,
+  updateTask,
+  deleteTask,
+};

@@ -6,7 +6,9 @@ import { Modal } from "./ui/Modal";
 interface ProjectModalProps {
   project?: Project;
   onClose: () => void;
-  onSave: (project: Pick<Project, "name" | "description">) => void;
+  onSave: (
+    project: Pick<Project, "name" | "description">,
+  ) => Promise<string | null>;
 }
 
 const inputClass =
@@ -20,14 +22,24 @@ export default function ProjectModal({
   const [name, setName] = useState(project?.name ?? "");
   const [description, setDescription] = useState(project?.description ?? "");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
       setError("Please enter a project name.");
       return;
     }
-    onSave({ name: name.trim(), description: description.trim() });
+    setSaving(true);
+    try {
+      const saveError = await onSave({
+        name: name.trim(),
+        description: description.trim(),
+      });
+      if (saveError) setError(saveError);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -68,13 +80,14 @@ export default function ProjectModal({
           <Dialog.Close asChild>
             <button
               type="button"
+              disabled={saving}
               className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
             >
               Cancel
             </button>
           </Dialog.Close>
-          <button className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
-            {project ? "Save changes" : "Create project"}
+          <button disabled={saving} className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:cursor-wait disabled:opacity-70">
+            {saving ? "Saving…" : project ? "Save changes" : "Create project"}
           </button>
         </div>
       </form>

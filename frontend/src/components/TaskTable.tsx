@@ -1,9 +1,10 @@
-import { CalendarDays, MoreHorizontal } from "lucide-react";
+import { CalendarDays, MoreHorizontal, Trash2 } from "lucide-react";
 import type { Task, TaskStatus } from "../types";
 
 interface TaskTableProps {
   tasks: Task[];
   onEdit: (task: Task) => void;
+  onDelete: (task: Task) => void;
 }
 
 function initials(name: string) {
@@ -29,7 +30,7 @@ function priorityStyle(priority: Task["priority"]) {
   return "bg-emerald-50 text-emerald-700";
 }
 
-export default function TaskTable({ tasks, onEdit }: TaskTableProps) {
+export default function TaskTable({ tasks, onEdit, onDelete }: TaskTableProps) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]">
       <table className="w-full min-w-[700px] border-collapse text-left">
@@ -89,13 +90,22 @@ export default function TaskTable({ tasks, onEdit }: TaskTableProps) {
                 </span>
               </td>
               <td className="px-4 py-3">
-                <button
-                  onClick={() => onEdit(task)}
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-brand-50 hover:text-brand-600"
-                  aria-label={`Edit ${task.title}`}
-                >
-                  <MoreHorizontal size={18} />
-                </button>
+                <div className="flex">
+                  <button
+                    onClick={() => onEdit(task)}
+                    className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-brand-50 hover:text-brand-600"
+                    aria-label={`Edit ${task.title}`}
+                  >
+                    <MoreHorizontal size={18} />
+                  </button>
+                  <button
+                    onClick={() => onDelete(task)}
+                    className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    aria-label={`Delete ${task.title}`}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

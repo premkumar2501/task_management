@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comparePassword, hashPassword } from './password.js'
+import { comparePassword, hashPassword } from '../src/utils/password.js'
 
 describe('password utilities', () => {
   it('hashes passwords and compares the original value', async () => {

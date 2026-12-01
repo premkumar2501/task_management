@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Check, Eye, EyeOff, Sparkles } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/auth-context";
 
 export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
@@ -14,7 +15,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
     name?: string;
     form?: string;
   }>({});
-  const [submitting, setSubmitting] = useState(false);
+  const { isLoading, login, signup } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const destination =
@@ -28,29 +29,19 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
       nextErrors.email = "Enter a valid email address.";
     if (!password) nextErrors.password = "Password is required.";
-    else if (password.length < 6)
-      nextErrors.password = "Use at least 6 characters.";
+    else if (password.length < 8)
+      nextErrors.password = "Use at least 8 characters.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
-    setSubmitting(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 650));
-    if (email.trim().toLowerCase().endsWith("@error.test")) {
-      setErrors({
-        form: "We couldn’t sign you in just now. Please try again.",
-      });
-      setSubmitting(false);
+    const error = isSignup
+      ? await signup(name.trim(), email.trim(), password)
+      : await login(email.trim(), password);
+    if (error) {
+      setErrors({ form: error });
       return;
     }
-    try {
-      localStorage.setItem("taskflow-token", `mock-jwt-${crypto.randomUUID()}`);
-      navigate(destination, { replace: true });
-    } catch {
-      setErrors({
-        form: "Your browser couldn’t save the session. Please enable local storage and try again.",
-      });
-      setSubmitting(false);
-    }
+    navigate(destination, { replace: true });
   }
 
   const inputClass =
@@ -143,20 +134,20 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                     setName(event.target.value);
                     setErrors((current) => ({
                       ...current,
-                      email: undefined,
+                      name: undefined,
                       form: undefined,
                     }));
                   }}
-                  placeholder="name"
-                  aria-invalid={Boolean(errors.email)}
+                  placeholder="Your name"
+                  aria-invalid={Boolean(errors.name)}
                   className={`${inputClass} aria-[invalid=true]:border-rose-400`}
                 />
-                {errors.email && (
+                {errors.name && (
                   <small
                     className="mt-1.5 block text-[11px] font-medium text-rose-600"
                     role="alert"
                   >
-                    {errors.email}
+                    {errors.name}
                   </small>
                 )}
               </label>
@@ -203,7 +194,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                       form: undefined,
                     }));
                   }}
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   aria-invalid={Boolean(errors.password)}
                   className={`${inputClass} pr-11 aria-[invalid=true]:border-rose-400`}
                 />
@@ -228,9 +219,9 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
             <button
               type="submit"
               className="inline-flex h-11 w-full items-center justify-between rounded-lg bg-brand-500 px-4 text-xs font-semibold text-white shadow-lg shadow-brand-500/20 transition hover:bg-brand-600 disabled:cursor-wait disabled:opacity-70"
-              disabled={submitting}
+              disabled={isLoading}
             >
-              {submitting ? (
+              {isLoading ? (
                 <>
                   <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                   {isSignup ? "Creating account…" : "Signing in…"}
@@ -251,11 +242,6 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
             >
               {isSignup ? "Sign in" : "Create an account"}
             </Link>
-          </p>
-          <p className="mt-7 text-center text-[10px] text-slate-400">
-            Mock sign-in: use any valid details. Try{" "}
-            <strong className="font-semibold">@error.test</strong> to preview an
-            error.
           </p>
         </div>
         <p className="mt-auto pt-10 text-center text-[10px] text-slate-400 lg:hidden">

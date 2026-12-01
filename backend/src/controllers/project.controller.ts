@@ -1,12 +1,6 @@
 import type { RequestHandler } from "express";
 import type { ParamsDictionary } from "express-serve-static-core";
-import {
-  createProject as createProjectRecord,
-  deleteProject as deleteProjectRecord,
-  getProject as getProjectRecord,
-  getProjects as getProjectRecords,
-  updateProject as updateProjectRecord,
-} from "../services/project.service.js";
+import projectService from "../services/project.service.js";
 import type {
   CreateProjectInput,
   UpdateProjectInput,
@@ -15,51 +9,104 @@ import {
   projectIdParamsSchema,
   projectQuerySchema,
 } from "../validators/project.validator.js";
-import { requireAuthenticatedUser } from "../utils/require-authenticated-user.js";
+import { HttpError } from "../utils/http-error.js";
+import type { Prisma } from "../generated/prisma/client.js";
+import { successResponse } from "../utils/apiResponse.js";
 
-export const createProject: RequestHandler<
+async function isProjectExist(
+  projectId: string,
+  userId: string,
+): Promise<void> {
+  const project = await projectService.getProjectById(projectId, {
+    ownerId: true,
+  });
+
+  if (!project) {
+    throw new HttpError(404, "Project not found.");
+  }
+
+  if (project.ownerId !== userId) {
+    throw new HttpError(
+      403,
+      "You do not have permission to access this project.",
+    );
+  }
+}
+
+const createProject: RequestHandler<
   ParamsDictionary,
   unknown,
   CreateProjectInput
 > = async (req, res) => {
-  const user = requireAuthenticatedUser(req);
-  const project = await createProjectRecord(req.body, user.id);
-
-  res.status(201).json({ status: "success", data: project });
+  const user = req.user as { id: string; email: string };
+  const project = await projectService.createProject(req.body, user.id);
+  successResponse(res, 201, { project });
 };
 
-export const getProjects: RequestHandler = async (req, res) => {
-  const user = requireAuthenticatedUser(req);
+const fetchProjects: RequestHandler = async (req, res) => {
+  const user = req.user as { id: string; email: string };
   const pagination = projectQuerySchema.parse(req.query);
-  const result = await getProjectRecords(user.id, pagination);
+  const result = await projectService.fetchProjects(user.id, pagination);
 
-  res.status(200).json(result);
+  successResponse(res, 200, { projects: result });
 };
 
-export const getProject: RequestHandler = async (req, res) => {
-  const user = requireAuthenticatedUser(req);
+const getProject: RequestHandler = async (req, res) => {
+  const user = req.user as { id: string; email: string };
+  const projectSelect = {
+    id: true,
+    name: true,
+    description: true,
+    ownerId: true,
+    createdAt: true,
+    owner: {
+      select: { id: true, name: true },
+    },
+    _count: {
+      select: { tasks: true },
+    },
+  } satisfies Prisma.ProjectSelect;
   const { projectId } = projectIdParamsSchema.parse(req.params);
-  const project = await getProjectRecord(projectId, user.id);
+  const project = await projectService.getProjectById(projectId, projectSelect);
+  if (!project) {
+    throw new HttpError(404, "Project not found.");
+  }
 
-  res.status(200).json({ status: "success", data: project });
+  if (project.ownerId !== user.id) {
+    throw new HttpError(
+      403,
+      "You do not have permission to access this project.",
+    );
+  }
+  successResponse(res, 200, { project });
 };
 
-export const updateProject: RequestHandler<
+const updateProject: RequestHandler<
   ParamsDictionary,
   unknown,
   UpdateProjectInput
 > = async (req, res) => {
-  const user = requireAuthenticatedUser(req);
+  const user = req.user as { id: string; email: string };
   const { projectId } = projectIdParamsSchema.parse(req.params);
-  const project = await updateProjectRecord(projectId, user.id, req.body);
+  await isProjectExist(projectId, user.id);
+  const project = await projectService.updateProject(projectId, req.body);
 
-  res.status(200).json({ status: "success", data: project });
+  successResponse(res, 200, { project });
 };
 
-export const deleteProject: RequestHandler = async (req, res) => {
-  const user = requireAuthenticatedUser(req);
+const deleteProject: RequestHandler = async (req, res) => {
   const { projectId } = projectIdParamsSchema.parse(req.params);
+  const user = req.user as { id: string; email: string };
+  await isProjectExist(projectId, user.id);
+  await projectService.deleteProject(projectId);
+  successResponse(res, 204, { message: "Project deleted successfully." });
+};
 
-  await deleteProjectRecord(projectId, user.id);
-  res.status(204).end();
+export default {
+  createProject,
+  fetchProjects,
+  getProject,
+  updateProject,
+  deleteProject,
+  isProjectExist,
 };

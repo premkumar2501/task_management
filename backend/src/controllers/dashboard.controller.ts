@@ -1,10 +1,13 @@
 import type { RequestHandler } from "express";
-import { getDashboardStats as getDashboardStatsForUser } from "../services/dashboard.service.js";
-import { requireAuthenticatedUser } from "../utils/require-authenticated-user.js";
+import dashboardService from "../services/dashboard.service.js";
 
-export const getDashboardStats: RequestHandler = async (req, res) => {
-  const user = requireAuthenticatedUser(req);
-  const stats = await getDashboardStatsForUser(user.id);
+const getDashboardStats: RequestHandler = async (req, res) => {
+  const user = req.user as { id: string; email: string }
+  const stats = await dashboardService.getDashboardStats(user.id);
 
   res.status(200).json({ status: "success", data: stats });
+};
+
+export default {
+  getDashboardStats,
 };

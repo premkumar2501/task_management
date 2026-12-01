@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -6,22 +7,73 @@ import {
   ListTodo,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useAppData } from "../context/useAppData";
+import { useAuth } from "../context/auth-context";
 import { StatusPill } from "../components/TaskTable";
-
-function todayString() {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
+import { apiClient } from "../utils/apiClient";
+import {
+  type ApiEnvelope,
+  type DashboardStats,
+} from "../utils/apiModels";
+import { fetchAllProjects, fetchAllTasks } from "../utils/workspaceApi";
+import type { Project, Task } from "../types";
 
 export default function DashboardPage() {
-  const { projects, tasks } = useAppData();
-  const completed = tasks.filter((task) => task.status === "Done").length;
-  const pending = tasks.filter((task) => task.status !== "Done").length;
-  const overdue = tasks.filter(
-    (task) =>
-      task.status !== "Done" && task.dueDate && task.dueDate < todayString(),
-  ).length;
+  const { user } = useAuth();
+  const [dashboard, setDashboard] = useState<DashboardStats | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      async function loadDashboard() {
+        setLoading(true);
+        setError("");
+        const [statsResult, projectsResult, tasksResult] = await Promise.all([
+          apiClient<ApiEnvelope<DashboardStats>>("/dashboard"),
+          fetchAllProjects(),
+          fetchAllTasks(),
+        ]);
+        if (!active) return;
+
+        const stats = statsResult.data?.data;
+        if (statsResult.error || !stats) {
+          setError(
+            statsResult.error ??
+              "The server returned an invalid dashboard response.",
+          );
+        } else {
+          setDashboard(stats);
+        }
+        if (projectsResult.error) {
+          setError((current) => current || projectsResult.error || "");
+        } else {
+          setProjects(projectsResult.data ?? []);
+        }
+        if (tasksResult.error) {
+          setError((current) => current || tasksResult.error || "");
+        } else {
+          setTasks(tasksResult.data ?? []);
+        }
+        setLoading(false);
+      }
+      void loadDashboard();
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [reloadKey]);
+
+  const completed = dashboard?.tasksByStatus.DONE ?? 0;
+  const pending =
+    (dashboard?.tasksByStatus.TODO ?? 0) +
+    (dashboard?.tasksByStatus.IN_PROGRESS ?? 0);
+  const overdue = dashboard?.overdueTasks ?? 0;
   const today = new Date().toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
@@ -30,25 +82,27 @@ export default function DashboardPage() {
   const statusCounts = [
     {
       status: "To Do",
-      amount: tasks.filter((task) => task.status === "To Do").length,
+      amount: dashboard?.tasksByStatus.TODO ?? 0,
       color: "bg-slate-400",
     },
     {
       status: "In Progress",
-      amount: tasks.filter((task) => task.status === "In Progress").length,
+      amount: dashboard?.tasksByStatus.IN_PROGRESS ?? 0,
       color: "bg-amber-400",
     },
     { status: "Done", amount: completed, color: "bg-emerald-500" },
   ];
   const upcoming = [...tasks]
     .filter((task) => task.status !== "Done")
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .sort((a, b) =>
+      (a.dueDate || "9999-12-31").localeCompare(b.dueDate || "9999-12-31"),
+    )
     .slice(0, 5);
   const stats = [
     {
       label: "Total tasks",
       note: "ACROSS ALL PROJECTS",
-      value: tasks.length,
+      value: dashboard?.totalTasks ?? 0,
       icon: ListTodo,
       iconClass: "bg-brand-50 text-brand-600",
     },
@@ -77,13 +131,37 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
+      {error && (
+        <div
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+          role="alert"
+        >
+          <span>{error}</span>
+          <button
+            className="font-semibold underline"
+            onClick={() => setReloadKey((current) => current + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {loading && (
+        <div
+          className="flex items-center justify-center gap-3 py-12 text-xs text-muted"
+          role="status"
+        >
+          <span className="size-5 animate-spin rounded-full border-2 border-brand-100 border-t-brand-500" />
+          Loading dashboard…
+        </div>
+      )}
       <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-9 sm:flex-row sm:items-end">
         <div>
           <p className="text-[10px] font-bold tracking-[0.16em] text-brand-500">
             {today.toUpperCase()}
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-            Good morning, Alex <span className="text-amber-500">✳</span>
+            Good morning, {user?.name.split(/\s+/)[0] ?? "there"}{" "}
+            <span className="text-amber-500">✳</span>
           </h1>
           <p className="mt-2 text-sm text-muted">
             Here’s a little snapshot of what’s moving today.
@@ -133,7 +211,7 @@ export default function DashboardPage() {
               </h2>
             </div>
             <span className="text-[10px] text-slate-400">
-              {tasks.length} total
+              {dashboard?.totalTasks ?? 0} total
             </span>
           </div>
           <div className="mt-6 space-y-5">
@@ -149,7 +227,7 @@ export default function DashboardPage() {
                   <span
                     className={`block h-full rounded-full transition-all ${item.color}`}
                     style={{
-                      width: `${tasks.length ? (item.amount / tasks.length) * 100 : 0}%`,
+                      width: `${dashboard?.totalTasks ? (item.amount / dashboard.totalTasks) * 100 : 0}%`,
                     }}
                   />
                 </div>

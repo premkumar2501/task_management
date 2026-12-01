@@ -48,6 +48,7 @@ export const taskQuerySchema = z.object({
   status: taskStatusSchema.optional(),
   priority: taskPrioritySchema.optional(),
   dueDate: z.iso.date('dueDate must use YYYY-MM-DD format.').optional(),
+  dueBefore: z.iso.date('dueBefore must use YYYY-MM-DD format.').optional(),
   search: z.string().trim().min(1).max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),

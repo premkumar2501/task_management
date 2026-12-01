@@ -5,7 +5,6 @@ import type {
   ProjectQuery,
   UpdateProjectInput,
 } from "../validators/project.validator.js";
-import { HttpError } from "../utils/http-error.js";
 
 const projectSelect = {
   id: true,
@@ -21,31 +20,17 @@ const projectSelect = {
   },
 } satisfies Prisma.ProjectSelect;
 
-export async function assertProjectOwner(
+const getProjectById = async (
   projectId: string,
-  userId: string,
-): Promise<void> {
-  const project = await prisma.project.findUnique({
+  select: Prisma.ProjectSelect,
+) => {
+  return prisma.project.findUnique({
     where: { id: projectId },
-    select: { ownerId: true },
+    select,
   });
+};
 
-  if (!project) {
-    throw new HttpError(404, "Project not found.");
-  }
-
-  if (project.ownerId !== userId) {
-    throw new HttpError(
-      403,
-      "You do not have permission to access this project.",
-    );
-  }
-}
-
-export async function createProject(
-  input: CreateProjectInput,
-  ownerId: string,
-) {
+async function createProject(input: CreateProjectInput, ownerId: string) {
   return prisma.project.create({
     data: {
       name: input.name,
@@ -58,7 +43,7 @@ export async function createProject(
   });
 }
 
-export async function getProjects(ownerId: string, pagination: ProjectQuery) {
+async function fetchProjects(ownerId: string, pagination: ProjectQuery) {
   const where: Prisma.ProjectWhereInput = { ownerId };
   const skip = (pagination.page - 1) * pagination.limit;
 
@@ -84,33 +69,7 @@ export async function getProjects(ownerId: string, pagination: ProjectQuery) {
   };
 }
 
-export async function getProject(projectId: string, ownerId: string) {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: projectSelect,
-  });
-
-  if (!project) {
-    throw new HttpError(404, "Project not found.");
-  }
-
-  if (project.ownerId !== ownerId) {
-    throw new HttpError(
-      403,
-      "You do not have permission to access this project.",
-    );
-  }
-
-  return project;
-}
-
-export async function updateProject(
-  projectId: string,
-  ownerId: string,
-  input: UpdateProjectInput,
-) {
-  await assertProjectOwner(projectId, ownerId);
-
+async function updateProject(projectId: string, input: UpdateProjectInput) {
   const data: Prisma.ProjectUpdateInput = {
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.description !== undefined
@@ -125,10 +84,14 @@ export async function updateProject(
   });
 }
 
-export async function deleteProject(
-  projectId: string,
-  ownerId: string,
-): Promise<void> {
-  await assertProjectOwner(projectId, ownerId);
+async function deleteProject(projectId: string): Promise<void> {
   await prisma.project.delete({ where: { id: projectId } });
 }
+
+export default {
+  createProject,
+  fetchProjects,
+  getProjectById,
+  updateProject,
+  deleteProject,
+};

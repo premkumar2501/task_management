@@ -3,6 +3,10 @@ import { z } from 'zod'
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+  CORS_ORIGINS: z.string()
+    .default('http://localhost:5173')
+    .transform((value) => value.split(',').map((origin) => origin.trim()).filter(Boolean))
+    .pipe(z.array(z.string().url()).min(1, 'At least one CORS origin is required')),
   DATABASE_URL: z.string()
     .url()
     .refine(

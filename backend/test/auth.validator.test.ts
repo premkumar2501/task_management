@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loginSchema, signupSchema } from './auth.validator.js'
+import { loginSchema, signupSchema } from '../src/validators/auth.validator.js'
 
 describe('authentication request schemas', () => {
   it('normalizes signup name and email', () => {

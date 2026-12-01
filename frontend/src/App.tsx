@@ -2,29 +2,21 @@ import type { ReactNode } from "react";
 import {
   BrowserRouter,
   Navigate,
-  Outlet,
   Route,
   Routes,
-  useLocation,
 } from "react-router-dom";
 import AppShell from "./components/AppShell";
-import { AppProvider } from "./context/AppProvider";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { useAuth } from "./context/auth-context";
+import { AuthProvider } from "./context/AuthContext";
 import AuthPage from "./pages/AuthPage";
 import DashboardPage from "./pages/DashboardPage";
 import ProjectsPage from "./pages/ProjectsPage";
 import TasksPage from "./pages/TasksPage";
 
-function ProtectedRoute() {
-  const location = useLocation();
-  return localStorage.getItem("taskflow-token") ? (
-    <Outlet />
-  ) : (
-    <Navigate to="/login" replace state={{ from: location }} />
-  );
-}
-
 function PublicRoute({ children }: { children: ReactNode }) {
-  return localStorage.getItem("taskflow-token") ? (
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? (
     <Navigate to="/dashboard" replace />
   ) : (
     children
@@ -33,8 +25,8 @@ function PublicRoute({ children }: { children: ReactNode }) {
 
 export default function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
+    <BrowserRouter>
+      <AuthProvider>
         <Routes>
           <Route
             path="/login"
@@ -65,7 +57,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
-    </AppProvider>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

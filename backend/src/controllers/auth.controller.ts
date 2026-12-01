@@ -2,64 +2,66 @@ import type { RequestHandler } from "express";
 import type { ParamsDictionary } from "express-serve-static-core";
 import type { LoginInput, SignupInput } from "../validators/auth.validator.js";
 import { generateJwt } from "../utils/jwt.js";
-import { authenticateUser, createUser } from "../services/auth.service.js";
+import authService, { type AuthUser } from "../services/auth.service.js";
+import { errorResponse, successResponse } from "../utils/apiResponse.js";
+import { comparePassword } from "../utils/password.js";
 
-type AuthResponse = {
-  status: "success";
-  data: {
-    user: {
-      id: string;
-      name: string;
-      email: string;
-    };
-    token: string;
-  };
-};
+const publicUserSelect = {
+  id: true,
+  name: true,
+  email: true,
+} as const;
 
-export const signup: RequestHandler<
-  ParamsDictionary,
-  unknown,
-  SignupInput
-> = async (req, res) => {
-  const user = await createUser(req.body);
-  if (!user) {
-    res
-      .status(409)
-      .json({
-        status: "error",
-        message: "An account with this email already exists.",
-      });
-    return;
+const signup: RequestHandler<ParamsDictionary, unknown, SignupInput> = async (
+  req,
+  res,
+) => {
+  const { email } = req.body;
+  const existUser = await authService.getUserById({
+    where: { email },
+    select: { id: true },
+  });
+  if (existUser) {
+    errorResponse(res, 409, "An account with this email already exists.");
   }
+  const user = await authService.createUser(req.body);
 
   const token = generateJwt({ id: user.id, email: user.email });
 
-  res.status(201).json({
-    status: "success",
-    data: { user, token },
-  } satisfies AuthResponse);
+  successResponse(res, 201, { user, token });
 };
 
-export const login: RequestHandler<
-  ParamsDictionary,
-  unknown,
-  LoginInput
-> = async (req, res) => {
-  const user = await authenticateUser(req.body);
-  if (!user) {
-    res
-      .status(401)
-      .json({ status: "error", message: "Email or password is incorrect." });
-    return;
-  }
-
-  const token = generateJwt({ id: user.id, email: user.email });
-
-  res.status(200).json({
-    status: "success",
-    data: {
-      user,
-      token,
+const login: RequestHandler<ParamsDictionary, unknown, LoginInput> = async (
+  req,
+  res,
+) => {
+  const { email, password } = req.body;
+  const existUser = await authService.getUserById({
+    where: { email: email },
+    select: {
+      ...publicUserSelect,
+      passwordHash: true,
     },
-  } satisfies AuthResponse);
+  });
+  if (existUser === null) {
+    errorResponse(res, 401, "User not exists. Please signup first.");
+    return;
+  }
+  const isPasswordValid = await comparePassword(
+    password,
+    (existUser as AuthUser & { passwordHash: string }).passwordHash,
+  );
+  if (!isPasswordValid) {
+    errorResponse(res, 401, "Password is incorrect.");
+    return;
+  }
+
+  const token = generateJwt({ id: existUser.id, email: existUser.email });
+
+  successResponse(res, 200, { user: existUser, token });
+};
+
+export default {
+  signup,
+  login,
 };

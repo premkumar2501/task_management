@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createProjectSchema, projectQuerySchema, updateProjectSchema } from './project.validator.js'
+import { createProjectSchema, projectQuerySchema, updateProjectSchema } from '../src/validators/project.validator.js'
 
 describe('project request schemas', () => {
   it('trims project fields and allows clearing the description', () => {

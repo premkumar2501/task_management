@@ -7,7 +7,7 @@ import { Modal } from "./ui/Modal";
 interface TaskModalProps {
   task?: Task;
   onClose: () => void;
-  onSave: (task: TaskInput) => void;
+  onSave: (task: TaskInput) => Promise<string | null>;
 }
 
 const emptyTask: TaskInput = {
@@ -37,12 +37,13 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
       : emptyTask,
   );
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   function update<K extends keyof TaskInput>(key: K, value: TaskInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.title.trim()) {
       setError("A task title is required.");
@@ -52,12 +53,17 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
       setError("Please choose a due date.");
       return;
     }
-    onSave({
-      ...form,
-      title: form.title.trim(),
-      description: form.description.trim(),
-      assignee: form.assignee.trim(),
-    });
+    setSaving(true);
+    try {
+      const saveError = await onSave({
+        ...form,
+        title: form.title.trim(),
+        description: form.description.trim(),
+      });
+      if (saveError) setError(saveError);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -131,15 +137,6 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
               className={inputClass}
             />
           </label>
-          <label className={labelClass}>
-            Assigned to
-            <input
-              value={form.assignee}
-              onChange={(event) => update("assignee", event.target.value)}
-              placeholder="Name"
-              className={inputClass}
-            />
-          </label>
         </div>
         {error && (
           <p className="text-xs font-medium text-rose-600" role="alert">
@@ -150,13 +147,14 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
           <Dialog.Close asChild>
             <button
               type="button"
+              disabled={saving}
               className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
             >
               Cancel
             </button>
           </Dialog.Close>
-          <button className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100">
-            {task ? "Save changes" : "Add task"}
+          <button disabled={saving} className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:cursor-wait disabled:opacity-70">
+            {saving ? "Saving…" : task ? "Save changes" : "Add task"}
           </button>
         </div>
       </form>

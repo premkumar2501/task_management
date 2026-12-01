@@ -1,9 +1,10 @@
-import { CalendarDays, MoreHorizontal, Plus } from 'lucide-react'
+import { CalendarDays, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import type { Task, TaskStatus } from '../types'
 
 interface KanbanBoardProps {
   tasks: Task[]
   onEdit: (task: Task) => void
+  onDelete: (task: Task) => void
   onAdd: () => void
 }
 
@@ -34,7 +35,7 @@ function priorityStyle(priority: Task['priority']) {
   return 'bg-emerald-50 text-emerald-700'
 }
 
-export default function KanbanBoard({ tasks, onEdit, onAdd }: KanbanBoardProps) {
+export default function KanbanBoard({ tasks, onEdit, onDelete, onAdd }: KanbanBoardProps) {
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
       {columns.map(({ status }) => {
@@ -54,7 +55,10 @@ export default function KanbanBoard({ tasks, onEdit, onAdd }: KanbanBoardProps) 
                 <article className="rounded-xl border border-slate-200/80 bg-white p-3 shadow-sm shadow-slate-900/[0.03]" key={task.id}>
                   <div className="flex h-7 items-center justify-between">
                     <span className={`rounded-md px-2 py-1 text-[9px] font-bold ${priorityStyle(task.priority)}`}>{task.priority}</span>
-                    <button onClick={() => onEdit(task)} className="grid size-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-50 hover:text-brand-600" aria-label={`Edit ${task.title}`}><MoreHorizontal size={17} /></button>
+                    <div className="flex items-center">
+                      <button onClick={() => onEdit(task)} className="grid size-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-50 hover:text-brand-600" aria-label={`Edit ${task.title}`}><MoreHorizontal size={17} /></button>
+                      <button onClick={() => onDelete(task)} className="grid size-7 place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" aria-label={`Delete ${task.title}`}><Trash2 size={14} /></button>
+                    </div>
                   </div>
                   <button className="mt-1 block text-left text-xs font-semibold leading-5 text-slate-800 hover:text-brand-600" onClick={() => onEdit(task)}>{task.title}</button>
                   {task.description && <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-500">{task.description}</p>}

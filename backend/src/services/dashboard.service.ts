@@ -1,7 +1,7 @@
 import { prisma } from "../config/prisma.js";
 import type { TaskStatus } from "../generated/prisma/client.js";
 
-export async function getDashboardStats(userId: string) {
+async function getDashboardStats(userId: string) {
   const projectOwnership = { project: { ownerId: userId } };
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
@@ -31,3 +31,7 @@ export async function getDashboardStats(userId: string) {
 
   return { totalTasks, tasksByStatus, overdueTasks };
 }
+
+export default {
+  getDashboardStats,
+};
