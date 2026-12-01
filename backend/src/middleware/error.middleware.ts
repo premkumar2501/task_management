@@ -1,8 +1,14 @@
 import type { ErrorRequestHandler } from 'express'
 import { Prisma } from '../generated/prisma/client.js'
 import { ZodError } from 'zod'
+import { HttpError } from '../utils/http-error.js'
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof HttpError) {
+    res.status(error.statusCode).json({ status: 'error', message: error.message })
+    return
+  }
+
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2002') {
       res.status(409).json({ status: 'error', message: 'A record with that value already exists.' })

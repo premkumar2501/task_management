@@ -18,7 +18,19 @@ The server validates its environment on startup and exposes `GET /health` as a b
 - `POST /api/auth/signup` accepts `{ "name": "...", "email": "...", "password": "..." }`.
 - `POST /api/auth/login` accepts `{ "email": "...", "password": "..." }`.
 - Both routes return a user object without its password hash and a signed JWT. Passwords must be at least 8 characters and no more than 72 UTF-8 bytes.
-- Authenticated routes can use the `authenticate` middleware; it sets the verified `{ id, email }` claims on `req.user`.
+- Protected routes use the `authMiddleware`; it sets the verified `{ id, email }` claims on `req.user`.
+
+## Projects, tasks, and dashboard
+
+All endpoints below require `Authorization: Bearer <token>`.
+
+- `POST /api/projects`, paginated `GET /api/projects`, `GET /api/projects/:projectId`, `PUT /api/projects/:projectId`, `DELETE /api/projects/:projectId`
+- `POST /api/tasks/create` (body includes `projectId`)
+- `GET /api/tasks` (paginated, filterable), `GET /api/tasks/:taskId`
+- `PUT /api/tasks/:taskId`, `DELETE /api/tasks/:taskId`
+- `GET /api/dashboard`
+
+Project and task listing support `page` and `limit` query parameters and return `{ data, meta: { total, page, limit, totalPages } }`. Task listing also supports `status`, `priority`, `dueDate` (`YYYY-MM-DD`), and `search`. The schema already contains the Project and Task relations; apply pending schema changes with `npm run prisma:migrate`.
 
 ## Commands
 

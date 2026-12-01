@@ -1,14 +1,14 @@
-import express from 'express'
-import { errorHandler } from './middleware/error.middleware.js'
-import { authRoutes } from './routes/auth.routes.js'
+import express from "express";
+import { errorHandler } from "./middleware/error.middleware.js";
+import routes from "./routes/index.js";
 
-export const app = express()
+export const app = express();
 
-app.use(express.json())
-app.use('/api/auth', authRoutes)
+app.use(express.json());
+app.use("/api", routes);
 
-app.get('/health', (_request, response) => {
-  response.status(200).json({ status: 'ok' })
-})
+app.get("/health", (_request, response) => {
+  response.status(200).json({ status: "ok" });
+});
 
-app.use(errorHandler)
+app.use(errorHandler);

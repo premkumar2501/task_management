@@ -7,9 +7,11 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [name, setName] = useState("");
   const [errors, setErrors] = useState<{
     email?: string;
     password?: string;
+    name?: string;
     form?: string;
   }>({});
   const [submitting, setSubmitting] = useState(false);
@@ -130,6 +132,35 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
             </div>
           )}
           <form onSubmit={submit} className="mt-7 space-y-5" noValidate>
+            {isSignup && (
+              <label className="block text-xs font-semibold text-slate-700">
+                Name
+                <input
+                  type="name"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setErrors((current) => ({
+                      ...current,
+                      email: undefined,
+                      form: undefined,
+                    }));
+                  }}
+                  placeholder="name"
+                  aria-invalid={Boolean(errors.email)}
+                  className={`${inputClass} aria-[invalid=true]:border-rose-400`}
+                />
+                {errors.email && (
+                  <small
+                    className="mt-1.5 block text-[11px] font-medium text-rose-600"
+                    role="alert"
+                  >
+                    {errors.email}
+                  </small>
+                )}
+              </label>
+            )}
             <label className="block text-xs font-semibold text-slate-700">
               Email address
               <input
