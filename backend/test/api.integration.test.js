@@ -86,4 +86,16 @@ describe("API integration", () => {
       }),
     );
   });
+
+  it("allows preflight requests from the production frontend origin", async () => {
+    const response = await request(app)
+      .options("/api/projects")
+      .set("Origin", "https://task-management-ivory-beta.vercel.app")
+      .set("Access-Control-Request-Method", "GET");
+
+    expect(response.status).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe(
+      "https://task-management-ivory-beta.vercel.app",
+    );
+  });
 });

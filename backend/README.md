@@ -1,45 +1,77 @@
 # Task Management API
 
-Backend setup using Express 5, TypeScript, PostgreSQL, Prisma 7, Zod, bcrypt, jsonwebtoken, and Vitest.
+Express 5 and TypeScript REST API with PostgreSQL, Prisma 7, Zod validation, JWT authentication, and Jest tests.
 
-## Setup
+## Requirements
 
-1. Copy `.env.example` to `.env` and set a PostgreSQL connection URL, a random JWT secret with at least 32 characters, and `CORS_ORIGINS` to the comma-separated frontend origins allowed to call the API.
-2. Install dependencies with `npm install`.
-3. Generate the Prisma client with `npm run prisma:generate` (also run automatically by dev/build).
-4. Create/apply the initial schema migration with `npm run prisma:migrate`.
-5. Start the development server with `npm run dev`.
+- Node.js and npm
+- PostgreSQL
 
-The server validates its environment on startup and exposes `GET /health` as a basic readiness check.
-The default allowed origin is `http://localhost:5173`. Configure the production frontend origin(s) in `CORS_ORIGINS`. API requests are rate-limited (with a stricter limit for authentication routes), JSON request bodies are capped at 100 KB, and Helmet security headers are enabled.
+## Configure and run locally
 
-## Authentication
+1. Copy `backend/.env.example` to `backend/.env`.
+2. Set `DATABASE_URL` to a PostgreSQL connection string and `JWT_SECRET` to a random secret of at least 32 characters.
+3. Set `CORS_ORIGINS` to the comma-separated frontend origins allowed to call the API. The defaults include `http://localhost:5173` and `https://task-management-ivory-beta.vercel.app`.
+4. From the `backend` directory, install dependencies, apply the development migration, and start the API:
 
-- `POST /api/auth/signup` accepts `{ "name": "...", "email": "...", "password": "..." }`.
-- `POST /api/auth/login` accepts `{ "email": "...", "password": "..." }`.
-- Both routes return a user object without its password hash and a signed JWT. Passwords must be at least 8 characters and no more than 72 UTF-8 bytes.
-- Protected routes use the `authMiddleware`; it sets the verified `{ id, email }` claims on `req.user`.
+```sh
+npm install
+npm run prisma:migrate
+npm run dev
+```
 
-## Projects, tasks, and dashboard
+The API listens on `PORT` (default `3000`), uses the `/api` prefix for application routes, and exposes `GET /health` for readiness checks.
 
-All endpoints below require `Authorization: Bearer <token>`.
+## Render deployment
 
-- `POST /api/projects`, paginated `GET /api/projects`, `GET /api/projects/:projectId`, `PUT /api/projects/:projectId`, `DELETE /api/projects/:projectId`
-- `POST /api/tasks/create` (body includes `projectId`)
-- `GET /api/tasks` (paginated, filterable), `GET /api/tasks/:taskId`
-- `GET /api/projects/:projectId/tasks` (paginated, filterable by project)
-- `PUT /api/tasks/:taskId`, `DELETE /api/tasks/:taskId`
-- `GET /api/dashboard`
+Configure the Render web service with:
 
-Project and task listing support `page` and `limit` query parameters and return `{ data, meta: { total, page, limit, totalPages } }`. Task listing also supports `status`, `priority`, `dueDate` (`YYYY-MM-DD`), `dueBefore` (`YYYY-MM-DD`), and `search`. The schema already contains the Project and Task relations; apply pending schema changes with `npm run prisma:migrate`.
+- **Root Directory:** `backend`
+- **Build Command:** `npm ci && npm run build`
+- **Start Command:** `npm start`
+- **Pre-Deploy Command:** `npm run prisma:deploy` (when applying database migrations)
 
-## Commands
+Set `DATABASE_URL`, `JWT_SECRET`, and `CORS_ORIGINS` in Render's environment settings. For this frontend, use:
 
-- `npm run build` generates the Prisma client and compiles the strictly typed source.
-- `npm test` runs the Vitest suite.
-- `npm run prisma:validate` validates the Prisma schema.
-- `npm run prisma:migrate` creates/applies a development migration.
-- `npm run prisma:deploy` applies migrations in deployment environments.
-- `npm run prisma:studio` opens Prisma Studio.
+```text
+CORS_ORIGINS=http://localhost:5173,https://task-management-ivory-beta.vercel.app
+```
 
-The Prisma schema defines users, owned projects, project tasks, task status, and priority.
+An environment value overrides the code default.
+
+## API endpoint reference
+
+The API is mounted at `/api`. Authentication endpoints are public; all other endpoints require `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Access | Description |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Public | Readiness check |
+| `POST` | `/api/auth/signup` | Public | Create an account; body: `{ "name": "...", "email": "...", "password": "..." }` |
+| `POST` | `/api/auth/login` | Public | Sign in; body: `{ "email": "...", "password": "..." }` |
+| `POST` | `/api/projects` | Authenticated | Create a project; body: `{ "name": "...", "description": "..." }` |
+| `GET` | `/api/projects?page=1&limit=10` | Authenticated | List the signed-in user's projects |
+| `GET` | `/api/projects/:projectId` | Authenticated | Get a project |
+| `PUT` | `/api/projects/:projectId` | Authenticated | Update a project |
+| `DELETE` | `/api/projects/:projectId` | Authenticated | Delete a project and its tasks |
+| `POST` | `/api/tasks/create` | Authenticated | Create a task; body includes `projectId`, `title`, and `dueDate` |
+| `GET` | `/api/tasks?page=1&limit=10` | Authenticated | List the signed-in user's tasks |
+| `GET` | `/api/tasks/:taskId` | Authenticated | Get a task |
+| `PUT` | `/api/tasks/:taskId` | Authenticated | Update a task |
+| `DELETE` | `/api/tasks/:taskId` | Authenticated | Delete a task |
+| `GET` | `/api/projects/:projectId/tasks?page=1&limit=10` | Authenticated | List tasks for a project |
+| `GET` | `/api/dashboard` | Authenticated | Get task and status summary statistics |
+
+Project and task list endpoints accept `page` (default `1`) and `limit` (default `10`, maximum `100`). Task lists also accept `status` (`TODO`, `IN_PROGRESS`, `DONE`), `priority` (`LOW`, `MEDIUM`, `HIGH`), `dueDate` and `dueBefore` (`YYYY-MM-DD`), and `search`.
+
+Successful responses use `{ "status": "success", "data": ... }`. Paginated responses contain `{ "data": [...], "meta": { "total": 0, "page": 1, "limit": 10, "totalPages": 0 } }` in the envelope's `data`.
+
+## Development commands
+
+- `npm run dev` — generate the Prisma client and run the TypeScript server with watch mode.
+- `npm run build` — generate the Prisma client and compile the backend.
+- `npm start` — start the compiled production server.
+- `npm test` — build and run Jest unit and API integration tests.
+- `npm run prisma:validate` — validate the Prisma schema.
+- `npm run prisma:migrate` — create/apply a development migration.
+- `npm run prisma:deploy` — apply existing migrations in deployment environments.
+- `npm run prisma:studio` — open Prisma Studio.
