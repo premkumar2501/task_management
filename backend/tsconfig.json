@@ -21,6 +21,6 @@
     "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "src/types/index.d.ts", "test/app.test.ts", "test/env.test.ts", "test/password.test.ts", "test/project.validator.test.ts", "test/task.validator.test.ts", "test/auth.validator.test.ts"],
+  "include": ["src/**/*.ts", "src/types/index.d.ts"],
   "exclude": ["node_modules", "dist", "src/**/*.test.ts"]
 }

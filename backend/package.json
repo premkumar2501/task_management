@@ -8,8 +8,8 @@
     "dev": "prisma generate && tsx watch src/server.ts",
     "build": "prisma generate && tsc -p tsconfig.json",
     "start": "nodemon dist/server.js",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "npm run build && node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+    "test:watch": "npm run build && node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
@@ -48,7 +48,14 @@
     "prisma": "^7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "jest": "^30.0.0",
+    "supertest": "^7.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": ["<rootDir>/test/**/*.test.js"],
+    "setupFiles": ["<rootDir>/test/setup.js"],
+    "transform": {}
   },
   "overrides": {
     "effect": "^3.22.1"

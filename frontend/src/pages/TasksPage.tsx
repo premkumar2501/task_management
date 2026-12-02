@@ -104,7 +104,7 @@ export default function TasksPage() {
           apiClient<ApiEnvelope<ApiProject>>(
             `${PROJECTS.GET_PROJECTS}/${encodeURIComponent(projectId)}`,
           ),
-          apiClient<PaginatedResponse<ApiTask>>(
+          apiClient<ApiEnvelope<PaginatedResponse<ApiTask>>>(
             `${PROJECTS.GET_PROJECTS}/${encodeURIComponent(projectId)}/tasks?${query}`,
           ),
         ]);
@@ -123,7 +123,8 @@ export default function TasksPage() {
         }
         setProject(mapProject(apiProject));
 
-        if (taskResult.error || !taskResult.data) {
+        const taskPage = taskResult.data?.data;
+        if (taskResult.error || !taskPage) {
           setError(
             taskResult.error ?? "The server returned an invalid task response.",
           );
@@ -131,10 +132,9 @@ export default function TasksPage() {
           setMeta(null);
           return;
         }
-
-        setTasks(taskResult.data.data.map(mapTask));
-        setMeta(taskResult.data.meta);
-        const lastPage = Math.max(1, taskResult.data.meta.totalPages);
+        setTasks(taskPage.data.map(mapTask));
+        setMeta(taskPage.meta);
+        const lastPage = Math.max(1, taskPage.meta.totalPages);
         if (page > lastPage) setPage(lastPage);
       } catch (loadError) {
         if (!active) return;
