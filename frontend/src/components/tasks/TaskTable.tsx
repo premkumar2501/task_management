@@ -1,5 +1,5 @@
 import { CalendarDays, MoreHorizontal, Trash2 } from "lucide-react";
-import type { Task, TaskStatus } from "../types";
+import type { Task, TaskStatus } from "../../types";
 
 interface TaskTableProps {
   tasks: Task[];

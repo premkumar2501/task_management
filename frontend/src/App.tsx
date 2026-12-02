@@ -5,8 +5,8 @@ import {
   Route,
   Routes,
 } from "react-router-dom";
-import AppShell from "./components/AppShell";
-import ProtectedRoute from "./components/ProtectedRoute";
+import AppShell from "./components/layout/AppShell";
+import ProtectedRoute from "./components/common/ProtectedRoute";
 import { useAuth } from "./context/auth-context";
 import { AuthProvider } from "./context/AuthContext";
 import AuthPage from "./pages/AuthPage";

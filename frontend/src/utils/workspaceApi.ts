@@ -7,12 +7,11 @@ import {
   type PaginatedResponse,
 } from "./apiModels";
 import type { Project, Task } from "../types";
+import { PROJECTS, TASKS } from "./apiEndPoints";
 
 const pageLimit = 100;
 
-async function fetchAllPages<T>(
-  path: string,
-): Promise<ApiResult<T[]>> {
+async function fetchAllPages<T>(path: string): Promise<ApiResult<T[]>> {
   const firstPage = await apiClient<PaginatedResponse<T>>(
     `${path}?page=1&limit=${pageLimit}`,
   );
@@ -25,7 +24,11 @@ async function fetchAllPages<T>(
   }
 
   const { data: firstItems, meta } = firstPage.data;
-  if (!Array.isArray(firstItems) || !meta || !Number.isInteger(meta.totalPages)) {
+  if (
+    !Array.isArray(firstItems) ||
+    !meta ||
+    !Number.isInteger(meta.totalPages)
+  ) {
     return {
       data: null,
       error: "The server returned an invalid list response.",
@@ -63,7 +66,7 @@ async function fetchAllPages<T>(
 }
 
 export async function fetchAllProjects(): Promise<ApiResult<Project[]>> {
-  const result = await fetchAllPages<ApiProject>("/projects");
+  const result = await fetchAllPages<ApiProject>(PROJECTS.GET_PROJECTS);
   if (result.error || !result.data) {
     return {
       data: null,
@@ -78,7 +81,7 @@ export async function fetchAllProjects(): Promise<ApiResult<Project[]>> {
 }
 
 export async function fetchAllTasks(): Promise<ApiResult<Task[]>> {
-  const result = await fetchAllPages<ApiTask>("/tasks");
+  const result = await fetchAllPages<ApiTask>(TASKS.FETCH);
   if (result.error || !result.data) {
     return {
       data: null,

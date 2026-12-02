@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import type { Project } from "../types";
-import { Modal } from "./ui/Modal";
+import type { Project } from "../../types";
+import { Modal } from "../ui/Modal";
+import { Button } from "../ui/Button";
 
 interface ProjectModalProps {
   project?: Project;
@@ -78,17 +79,13 @@ export default function ProjectModal({
         )}
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <Dialog.Close asChild>
-            <button
-              type="button"
-              disabled={saving}
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
-            >
+            <Button type="button" disabled={saving} variant="text">
               Cancel
-            </button>
+            </Button>
           </Dialog.Close>
-          <button disabled={saving} className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:cursor-wait disabled:opacity-70">
+          <Button disabled={saving} variant="contained">
             {saving ? "Saving…" : project ? "Save changes" : "Create project"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

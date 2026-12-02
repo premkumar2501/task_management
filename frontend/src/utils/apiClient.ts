@@ -82,12 +82,12 @@ export async function apiClient<T>(
       body,
     });
     const responseText = await response.text();
-    let payload: unknown = null;
+    let result: unknown = null;
     if (responseText) {
       try {
-        payload = JSON.parse(responseText) as unknown;
+        result = JSON.parse(responseText) as unknown;
       } catch {
-        payload = responseText;
+        result = responseText;
       }
     }
 
@@ -106,12 +106,12 @@ export async function apiClient<T>(
     if (!response.ok) {
       return {
         data: null,
-        error: getErrorMessage(payload, response.status),
+        error: getErrorMessage(result, response.status),
         status: response.status,
       };
     }
 
-    return { data: payload as T | null, error: null, status: response.status };
+    return { data: result as T | null, error: null, status: response.status };
   } catch (error) {
     return {
       data: null,

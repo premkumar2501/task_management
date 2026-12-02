@@ -7,6 +7,7 @@ import {
 } from "./auth-context";
 import { apiClient, AUTH_TOKEN_KEY, AUTH_USER_KEY } from "../utils/apiClient";
 import { AUTH } from "../utils/apiEndPoints";
+import { ApiMethods } from "../utils/constant";
 
 interface AuthResponse {
   status: string;
@@ -26,6 +27,11 @@ function isAuthUser(value: unknown): value is AuthUser {
   );
 }
 
+function removeLocalStorageData() {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_USER_KEY);
+}
+
 function readSavedSession(): { user: AuthUser | null; token: string | null } {
   try {
     const savedToken = localStorage.getItem(AUTH_TOKEN_KEY);
@@ -36,14 +42,12 @@ function readSavedSession(): { user: AuthUser | null; token: string | null } {
         return { user: parsedUser, token: savedToken };
     }
     if (savedToken || savedUser) {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-      localStorage.removeItem(AUTH_USER_KEY);
+      removeLocalStorageData();
     }
   } catch (error) {
     console.error("Unable to restore the saved authentication session.", error);
     try {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-      localStorage.removeItem(AUTH_USER_KEY);
+      removeLocalStorageData();
     } catch (storageError) {
       console.error("Unable to clear the invalid saved session.", storageError);
     }
@@ -61,8 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(AUTH_TOKEN_KEY, auth.token);
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify(auth.user));
     } catch (error) {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-      localStorage.removeItem(AUTH_USER_KEY);
+      removeLocalStorageData();
       return error instanceof Error
         ? `Your browser could not save the session: ${error.message}`
         : "Your browser could not save the session.";
@@ -76,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(true);
       try {
         const result = await apiClient<AuthResponse>(url, {
-          method: "POST",
+          method: ApiMethods.POST,
           body,
           redirectOnUnauthorized: false,
         });
@@ -105,8 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     try {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-      localStorage.removeItem(AUTH_USER_KEY);
+      removeLocalStorageData();
     } catch (error) {
       console.error("Unable to clear the saved authentication session.", error);
     }

@@ -1,12 +1,23 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowUpRight, Check, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Link } from "react-router-dom";
-import ProjectModal from "../components/ProjectModal";
+import ProjectModal from "../components/project/ProjectModal";
+import ConfirmModal from "../components/ui/ConfirmModal";
 import type { ApiEnvelope, ApiProject } from "../utils/apiModels";
 import { apiClient } from "../utils/apiClient";
 import { fetchAllProjects } from "../utils/workspaceApi";
 import type { Project } from "../types";
+import { Toast } from "../components/common/Toast";
+import { PageHeader } from "../components/common/PageHeader";
+import { PROJECTS } from "../utils/apiEndPoints";
+import { ApiMethods } from "../utils/constant";
 
 const accents: Record<string, string> = {
   violet: "from-violet-300 to-violet-500",
@@ -24,43 +35,49 @@ export default function ProjectsPage() {
   const [modalProject, setModalProject] = useState<Project | null | undefined>(
     undefined,
   );
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const dismissToast = useCallback(() => {
+    setError("");
+    setSuccess("");
+  }, []);
 
   useEffect(() => {
     let active = true;
-    const timer = window.setTimeout(() => {
-      async function loadProjects() {
-        setLoading(true);
-        setError("");
-        const result = await fetchAllProjects();
-        if (!active) return;
-        if (result.error) {
-          setError(result.error);
-        } else {
-          setProjects(result.data ?? []);
-        }
-        setLoading(false);
+
+    async function loadProjects() {
+      setLoading(true);
+      setError("");
+      const result = await fetchAllProjects();
+      if (!active) return;
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setProjects(result.data ?? []);
       }
-      void loadProjects();
-    }, 0);
+      setLoading(false);
+    }
+    void loadProjects();
 
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
   }, [reloadKey]);
 
   async function save(input: Pick<Project, "name" | "description">) {
     const isEditing = Boolean(modalProject?.id);
     const result = await apiClient<ApiEnvelope<ApiProject>>(
-      isEditing ? `/projects/${modalProject?.id}` : "/projects",
+      isEditing
+        ? PROJECTS.UPDATE_PROJECT(modalProject?.id || "")
+        : PROJECTS.CREATE_PROJECT,
       {
-        method: isEditing ? "PUT" : "POST",
+        method: isEditing ? ApiMethods.PUT : ApiMethods.POST,
         body: input,
       },
     );
     if (result.error) return result.error;
     const savedProject = result.data?.data;
-    if (!savedProject) return "The server returned an invalid project response.";
+    if (!savedProject)
+      return "The server returned an invalid project response.";
 
     if (isEditing) {
       setProjects((current) =>
@@ -84,60 +101,34 @@ export default function ProjectsPage() {
     return null;
   }
 
-  async function deleteProject(project: Project) {
-    if (!window.confirm(`Delete “${project.name}” and its tasks?`)) return;
+  async function deleteProject(project: Project): Promise<string | null> {
     setError("");
-    const result = await apiClient<null>(`/projects/${project.id}`, {
-      method: "DELETE",
+    const result = await apiClient<null>(PROJECTS.DELETE_PROJECT(project.id), {
+      method: ApiMethods.DELETE,
     });
-    if (result.error) {
-      setError(result.error);
-      return;
-    }
-    setProjects((current) =>
-      current.filter((item) => item.id !== project.id),
-    );
+    if (result.error) return result.error;
+    setProjects((current) => current.filter((item) => item.id !== project.id));
     setSuccess("Project deleted.");
+    return null;
   }
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-[10px] font-bold tracking-[0.16em] text-brand-500">
-            YOUR WORKSPACE
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-            Projects
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            A little structure goes a long way. Pick up where you left off.
-          </p>
-        </div>
-        <button
-          onClick={() => setModalProject(null)}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-xs font-semibold text-white shadow-lg shadow-brand-500/20 transition hover:-translate-y-0.5 hover:bg-brand-600"
-        >
-          <Plus size={17} />
-          Create project
-        </button>
-      </div>
+      <PageHeader
+        title="Your Workspace"
+        heading="Projects"
+        description="A little structure goes a long way. Pick up where you left off."
+        action={setModalProject}
+        icon={<Plus size={17} />}
+        buttonText="Create project"
+      />
 
-      {error && (
-        <div
-          className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
-          role="alert"
-        >
-          {error}
-        </div>
-      )}
-      {success && (
-        <div
-          className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800"
-          role="status"
-        >
-          {success}
-        </div>
+      {(error || success) && (
+        <Toast
+          message={error || success}
+          type={error ? "error" : "success"}
+          onDismiss={dismissToast}
+        />
       )}
 
       <div className="mb-4 flex items-center justify-between">
@@ -156,7 +147,10 @@ export default function ProjectsPage() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center gap-3 py-16 text-xs text-muted" role="status">
+        <div
+          className="flex items-center justify-center gap-3 py-16 text-xs text-muted"
+          role="status"
+        >
           <span className="size-5 animate-spin rounded-full border-2 border-brand-100 border-t-brand-500" />
           Loading projects…
         </div>
@@ -201,7 +195,7 @@ export default function ProjectsPage() {
                           </DropdownMenu.Item>
                           <DropdownMenu.Separator className="my-1 h-px bg-slate-100" />
                           <DropdownMenu.Item
-                            onSelect={() => void deleteProject(project)}
+                            onSelect={() => setProjectToDelete(project)}
                             className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs text-rose-600 outline-none hover:bg-rose-50"
                           >
                             <Trash2 size={13} />
@@ -261,6 +255,15 @@ export default function ProjectsPage() {
           project={modalProject ?? undefined}
           onClose={() => setModalProject(undefined)}
           onSave={save}
+        />
+      )}
+      {projectToDelete && (
+        <ConfirmModal
+          title={`Delete “${projectToDelete.name}”?`}
+          description="This will permanently delete this project and all of its tasks. This action cannot be undone."
+          confirmLabel="Delete project"
+          onClose={() => setProjectToDelete(null)}
+          onConfirm={() => deleteProject(projectToDelete)}
         />
       )}
     </div>

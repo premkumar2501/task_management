@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -8,14 +8,14 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/auth-context";
-import { StatusPill } from "../components/TaskTable";
+import { StatusPill } from "../components/tasks/TaskTable";
 import { apiClient } from "../utils/apiClient";
-import {
-  type ApiEnvelope,
-  type DashboardStats,
-} from "../utils/apiModels";
+import { type ApiEnvelope, type DashboardStats } from "../utils/apiModels";
 import { fetchAllProjects, fetchAllTasks } from "../utils/workspaceApi";
 import type { Project, Task } from "../types";
+import { BoxSection } from "../components/ui/BoxSection";
+import { Toast } from "../components/common/Toast";
+import { DASHBOARD } from "../utils/apiEndPoints";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -25,48 +25,45 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const dismissToast = useCallback(() => setError(""), []);
+  const retryDashboard = useCallback(() => {
+    setError("");
+    setReloadKey((current) => current + 1);
+  }, []);
+
+  async function fetchDetails() {
+    setLoading(true);
+    setError("");
+    const [statsResult, projectsResult, tasksResult] = await Promise.all([
+      apiClient<ApiEnvelope<DashboardStats>>(DASHBOARD.STATS),
+      fetchAllProjects(),
+      fetchAllTasks(),
+    ]);
+
+    const stats = statsResult.data?.data;
+    if (statsResult.error || !stats) {
+      setError(
+        statsResult.error ??
+          "The server returned an invalid dashboard response.",
+      );
+    } else {
+      setDashboard(stats);
+    }
+    if (projectsResult.error) {
+      setError((current) => current || projectsResult.error || "");
+    } else {
+      setProjects(projectsResult.data ?? []);
+    }
+    if (tasksResult.error) {
+      setError((current) => current || tasksResult.error || "");
+    } else {
+      setTasks(tasksResult.data ?? []);
+    }
+    setLoading(false);
+  }
 
   useEffect(() => {
-    let active = true;
-    const timer = window.setTimeout(() => {
-      async function loadDashboard() {
-        setLoading(true);
-        setError("");
-        const [statsResult, projectsResult, tasksResult] = await Promise.all([
-          apiClient<ApiEnvelope<DashboardStats>>("/dashboard"),
-          fetchAllProjects(),
-          fetchAllTasks(),
-        ]);
-        if (!active) return;
-
-        const stats = statsResult.data?.data;
-        if (statsResult.error || !stats) {
-          setError(
-            statsResult.error ??
-              "The server returned an invalid dashboard response.",
-          );
-        } else {
-          setDashboard(stats);
-        }
-        if (projectsResult.error) {
-          setError((current) => current || projectsResult.error || "");
-        } else {
-          setProjects(projectsResult.data ?? []);
-        }
-        if (tasksResult.error) {
-          setError((current) => current || tasksResult.error || "");
-        } else {
-          setTasks(tasksResult.data ?? []);
-        }
-        setLoading(false);
-      }
-      void loadDashboard();
-    }, 0);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
+    fetchDetails();
   }, [reloadKey]);
 
   const completed = dashboard?.tasksByStatus.DONE ?? 0;
@@ -98,7 +95,7 @@ export default function DashboardPage() {
       (a.dueDate || "9999-12-31").localeCompare(b.dueDate || "9999-12-31"),
     )
     .slice(0, 5);
-  const stats = [
+  const statusCards = [
     {
       label: "Total tasks",
       note: "ACROSS ALL PROJECTS",
@@ -132,18 +129,12 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-5xl">
       {error && (
-        <div
-          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
-          role="alert"
-        >
-          <span>{error}</span>
-          <button
-            className="font-semibold underline"
-            onClick={() => setReloadKey((current) => current + 1)}
-          >
-            Try again
-          </button>
-        </div>
+        <Toast
+          message={error}
+          type="error"
+          onDismiss={dismissToast}
+          action={{ label: "Try again", onClick: retryDashboard }}
+        />
       )}
       {loading && (
         <div
@@ -176,7 +167,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ label, note, value, icon: Icon, iconClass }) => (
+        {statusCards.map(({ label, note, value, icon: Icon, iconClass }) => (
           <article
             key={label}
             className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.03] sm:p-5"
@@ -200,7 +191,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03]">
+        <BoxSection>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[9px] font-bold tracking-[0.15em] text-brand-500">
@@ -237,9 +228,9 @@ export default function DashboardPage() {
           <p className="mt-5 border-t border-slate-100 pt-4 text-[10px] text-slate-400">
             Keep the momentum going, one task at a time.
           </p>
-        </section>
+        </BoxSection>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03]">
+        <BoxSection>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[9px] font-bold tracking-[0.15em] text-brand-500">
@@ -292,10 +283,10 @@ export default function DashboardPage() {
               </p>
             )}
           </div>
-        </section>
+        </BoxSection>
       </div>
 
-      <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.03]">
+      <BoxSection className="mt-4">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[9px] font-bold tracking-[0.15em] text-brand-500">
@@ -337,7 +328,7 @@ export default function DashboardPage() {
             );
           })}
         </div>
-      </section>
+      </BoxSection>
     </div>
   );
 }

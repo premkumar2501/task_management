@@ -10,5 +10,14 @@ export const Priority = {
   HIGH: "HIGH",
 } as const;
 
-export type Status = typeof Status[keyof typeof Status];
-export type Priority = typeof Priority[keyof typeof Priority];
+export const ApiMethods = {
+  GET: "GET",
+  POST: "POST",
+  PUT: "PUT",
+  PATCH: "PATCH",
+  DELETE: "DELETE",
+} as const;
+
+export type Status = (typeof Status)[keyof typeof Status];
+export type Priority = (typeof Priority)[keyof typeof Priority];
+export type ApiMethod = (typeof ApiMethods)[keyof typeof ApiMethods];

@@ -3,18 +3,20 @@ import { ArrowRight, Check, Eye, EyeOff, Sparkles } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/auth-context";
 
+interface errorObjType {
+  email?: string;
+  password?: string;
+  name?: string;
+  form?: string;
+}
+
 export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
-  const [errors, setErrors] = useState<{
-    email?: string;
-    password?: string;
-    name?: string;
-    form?: string;
-  }>({});
+  const [errors, setErrors] = useState<errorObjType>({});
   const { isLoading, login, signup } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -42,6 +44,19 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
       return;
     }
     navigate(destination, { replace: true });
+  }
+
+  function handleChange(
+    event: React.ChangeEvent<HTMLInputElement>,
+    setState: React.Dispatch<React.SetStateAction<string>>,
+    field: keyof errorObjType,
+  ) {
+    setState(event.target.value);
+    setErrors((current) => ({
+      ...current,
+      [field]: undefined,
+      form: undefined,
+    }));
   }
 
   const inputClass =
@@ -131,12 +146,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                   autoComplete="name"
                   value={name}
                   onChange={(event) => {
-                    setName(event.target.value);
-                    setErrors((current) => ({
-                      ...current,
-                      name: undefined,
-                      form: undefined,
-                    }));
+                    handleChange(event, setName, "name");
                   }}
                   placeholder="Your name"
                   aria-invalid={Boolean(errors.name)}
@@ -159,12 +169,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                 autoComplete="email"
                 value={email}
                 onChange={(event) => {
-                  setEmail(event.target.value);
-                  setErrors((current) => ({
-                    ...current,
-                    email: undefined,
-                    form: undefined,
-                  }));
+                  handleChange(event, setEmail, "email");
                 }}
                 placeholder="you@company.com"
                 aria-invalid={Boolean(errors.email)}
@@ -187,12 +192,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                   autoComplete={isSignup ? "new-password" : "current-password"}
                   value={password}
                   onChange={(event) => {
-                    setPassword(event.target.value);
-                    setErrors((current) => ({
-                      ...current,
-                      password: undefined,
-                      form: undefined,
-                    }));
+                    handleChange(event, setPassword, "password");
                   }}
                   placeholder="At least 8 characters"
                   aria-invalid={Boolean(errors.password)}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -9,9 +9,10 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import KanbanBoard from "../components/KanbanBoard";
-import TaskModal from "../components/TaskModal";
-import TaskTable from "../components/TaskTable";
+import KanbanBoard from "../components/tasks/KanbanBoard";
+import TaskModal from "../components/tasks/TaskModal";
+import TaskTable from "../components/tasks/TaskTable";
+import ConfirmModal from "../components/ui/ConfirmModal";
 import SelectField from "../components/ui/SelectField";
 import type { Task, TaskInput } from "../types";
 import { apiClient } from "../utils/apiClient";
@@ -26,6 +27,26 @@ import {
   type ApiTaskStatus,
   type PaginatedResponse,
 } from "../utils/apiModels";
+import { Toast } from "../components/common/Toast";
+import { PageHeader } from "../components/common/PageHeader";
+import { PROJECTS, TASKS } from "../utils/apiEndPoints";
+import { ApiMethods } from "../utils/constant";
+import { Pagination } from "../components/ui/Pagination";
+import useDebounce from "../hooks/useDebounce";
+
+const statusOptions = [
+  { value: "ALL", label: "All statuses" },
+  { value: "TODO", label: "To Do" },
+  { value: "IN_PROGRESS", label: "In Progress" },
+  { value: "DONE", label: "Done" },
+];
+
+const priorityOptions = [
+  { value: "ALL", label: "All priorities" },
+  { value: "HIGH", label: "High priority" },
+  { value: "MEDIUM", label: "Medium priority" },
+  { value: "LOW", label: "Low priority" },
+];
 
 const pageSize = 10;
 const filterSelectClass =
@@ -46,7 +67,6 @@ export default function TasksPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [view, setView] = useState<"board" | "list">("board");
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState<ApiTaskStatus | "">("");
   const [priority, setPriority] = useState<ApiTaskPriority | "">("");
   const [dueBefore, setDueBefore] = useState("");
@@ -54,84 +74,81 @@ export default function TasksPage() {
   const [modalTask, setModalTask] = useState<Task | null | undefined>(
     undefined,
   );
+  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
 
-  useEffect(() => {
-    const timer = window.setTimeout(
-      () => setDebouncedSearch(search.trim()),
-      300,
-    );
-    return () => window.clearTimeout(timer);
-  }, [search]);
+  const debounceSearch = useDebounce(search, 300);
+  const dismissToast = useCallback(() => {
+    setError("");
+    setSuccess("");
+  }, []);
 
   useEffect(() => {
     if (!projectId) return;
     let active = true;
-    const timer = window.setTimeout(() => {
-      async function loadProjectTasks() {
-        setLoading(true);
-        setError("");
 
-        const query = new URLSearchParams({
-          page: String(page),
-          limit: String(pageSize),
-        });
-        if (status) query.set("status", status);
-        if (priority) query.set("priority", priority);
-        if (debouncedSearch) query.set("search", debouncedSearch);
-        if (dueBefore) query.set("dueBefore", dueBefore);
+    async function loadProjectTasks() {
+      setLoading(true);
+      setError("");
 
-        const [projectResult, taskResult] = await Promise.all([
-          apiClient<ApiEnvelope<ApiProject>>(
-            `/projects/${encodeURIComponent(projectId)}`,
-          ),
-          apiClient<PaginatedResponse<ApiTask>>(
-            `/projects/${encodeURIComponent(projectId)}/tasks?${query}`,
-          ),
-        ]);
-        if (!active) return;
+      const query = new URLSearchParams({
+        page: String(page),
+        limit: String(pageSize),
+      });
+      if (status) query.set("status", status);
+      if (priority) query.set("priority", priority);
+      if (debounceSearch) query.set("search", debounceSearch);
+      if (dueBefore) query.set("dueBefore", dueBefore);
 
-        if (projectResult.error || !projectResult.data?.data) {
-          setProject(null);
-          setError(
-            projectResult.error ??
-              "The server returned an invalid project response.",
-          );
-          setTasks([]);
-          setMeta(null);
-          setLoading(false);
-          return;
-        }
-        setProject(mapProject(projectResult.data.data));
+      const [projectResult, taskResult] = await Promise.all([
+        apiClient<ApiEnvelope<ApiProject>>(
+          `${PROJECTS.GET_PROJECTS}/${encodeURIComponent(projectId)}`,
+        ),
+        apiClient<PaginatedResponse<ApiTask>>(
+          `${PROJECTS.GET_PROJECTS}/${encodeURIComponent(projectId)}/tasks?${query}`,
+        ),
+      ]);
+      if (!active) return;
 
-        if (taskResult.error || !taskResult.data) {
-          setError(
-            taskResult.error ?? "The server returned an invalid task response.",
-          );
-          setTasks([]);
-          setMeta(null);
-          setLoading(false);
-          return;
-        }
-
-        setTasks(taskResult.data.data.map(mapTask));
-        setMeta(taskResult.data.meta);
+      if (projectResult.error || !projectResult.data?.data) {
+        setProject(null);
+        setError(
+          projectResult.error ??
+            "The server returned an invalid project response.",
+        );
+        setTasks([]);
+        setMeta(null);
         setLoading(false);
-        const lastPage = Math.max(1, taskResult.data.meta.totalPages);
-        if (page > lastPage) setPage(lastPage);
+        return;
       }
-      void loadProjectTasks();
-    }, 0);
+      setProject(mapProject(projectResult.data.data));
+
+      if (taskResult.error || !taskResult.data) {
+        setError(
+          taskResult.error ?? "The server returned an invalid task response.",
+        );
+        setTasks([]);
+        setMeta(null);
+        setLoading(false);
+        return;
+      }
+
+      setTasks(taskResult.data.data.map(mapTask));
+      setMeta(taskResult.data.meta);
+      setLoading(false);
+      const lastPage = Math.max(1, taskResult.data.meta.totalPages);
+      if (page > lastPage) setPage(lastPage);
+    }
+    void loadProjectTasks();
 
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
   }, [
     projectId,
     page,
     status,
     priority,
-    debouncedSearch,
+    debounceSearch,
     dueBefore,
     refreshKey,
   ]);
@@ -139,21 +156,22 @@ export default function TasksPage() {
   async function save(input: TaskInput): Promise<string | null> {
     const isEditing = Boolean(modalTask?.id);
     const result = await apiClient<ApiEnvelope<ApiTask>>(
-      isEditing
-        ? `/tasks/${encodeURIComponent(modalTask?.id ?? "")}`
-        : "/tasks/create",
+      isEditing ? TASKS.UPDATE(modalTask?.id || "") : TASKS.CREATE,
       {
-        method: isEditing ? "PUT" : "POST",
+        method: isEditing ? ApiMethods.PUT : ApiMethods.POST,
         body: toApiTaskInput(input, isEditing ? undefined : projectId),
       },
     );
     if (result.error) return result.error;
-    if (!result.data?.data) return "The server returned an invalid task response.";
+    if (!result.data?.data)
+      return "The server returned an invalid task response.";
 
     const updatedTask = mapTask(result.data.data);
     if (isEditing) {
       setTasks((current) =>
-        current.map((task) => (task.id === updatedTask.id ? updatedTask : task)),
+        current.map((task) =>
+          task.id === updatedTask.id ? updatedTask : task,
+        ),
       );
       setSuccess("Task updated.");
     } else {
@@ -164,23 +182,19 @@ export default function TasksPage() {
     return null;
   }
 
-  async function deleteTask(task: Task) {
-    if (!window.confirm(`Delete “${task.title}”?`)) return;
+  async function deleteTask(task: Task): Promise<string | null> {
     setError("");
-    const result = await apiClient<null>(
-      `/tasks/${encodeURIComponent(task.id)}`,
-      { method: "DELETE" },
-    );
-    if (result.error) {
-      setError(result.error);
-      return;
-    }
+    const result = await apiClient<null>(TASKS.DELETE(task.id), {
+      method: ApiMethods.DELETE,
+    });
+    if (result.error) return result.error;
     setTasks((current) => current.filter((item) => item.id !== task.id));
     setMeta((current) =>
       current ? { ...current, total: Math.max(0, current.total - 1) } : current,
     );
     setSuccess("Task deleted.");
     setRefreshKey((current) => current + 1);
+    return null;
   }
 
   const pageCount = Math.max(1, meta?.totalPages ?? 0);
@@ -211,43 +225,24 @@ export default function TasksPage() {
         <ArrowLeft size={15} />
         All projects
       </Link>
-      {error && (
-        <div
-          className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
-          role="alert"
-        >
-          {error}
-        </div>
+      {(error || success) && (
+        <Toast
+          message={error || success}
+          type={error ? "error" : "success"}
+          onDismiss={dismissToast}
+        />
       )}
-      {success && (
-        <div
-          className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800"
-          role="status"
-        >
-          {success}
-        </div>
-      )}
-      <div className="mb-7 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-[10px] font-bold tracking-[0.16em] text-brand-500">
-            PROJECT WORKSPACE
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-            {project?.name ?? "Project tasks"}
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            {project?.description || "A shared space to keep your work moving."}
-          </p>
-        </div>
-        <button
-          onClick={() => setModalTask(null)}
-          disabled={!project}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-xs font-semibold text-white shadow-lg shadow-brand-500/20 transition hover:-translate-y-0.5 hover:bg-brand-600 disabled:opacity-50"
-        >
-          <Plus size={17} />
-          Add task
-        </button>
-      </div>
+      <PageHeader
+        title="Your Workspace"
+        heading={project?.name ?? "Project tasks"}
+        description={
+          project?.description || "A shared space to keep your work moving."
+        }
+        action={setModalTask}
+        icon={<Plus size={17} />}
+        disabled={!project}
+        buttonText="Add task"
+      />
 
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/[0.03]">
         <div className="grid gap-2 sm:grid-cols-2 lg:flex lg:items-center">
@@ -272,14 +267,10 @@ export default function TasksPage() {
             <SelectField
               value={status}
               onChange={(value) => {
-                setStatus(value as ApiTaskStatus | "");
+                setStatus(value === "ALL" ? "" : (value as ApiTaskStatus));
                 setPage(1);
               }}
-              options={[
-                { value: "TODO", label: "To Do" },
-                { value: "IN_PROGRESS", label: "In Progress" },
-                { value: "DONE", label: "Done" },
-              ]}
+              options={statusOptions}
               placeholder="All statuses"
               label="Filter by status"
               className={`${filterSelectClass} pl-8`}
@@ -288,14 +279,10 @@ export default function TasksPage() {
           <SelectField
             value={priority}
             onChange={(value) => {
-              setPriority(value as ApiTaskPriority | "");
+              setPriority(value === "ALL" ? "" : (value as ApiTaskPriority));
               setPage(1);
             }}
-            options={[
-              { value: "HIGH", label: "High priority" },
-              { value: "MEDIUM", label: "Medium priority" },
-              { value: "LOW", label: "Low priority" },
-            ]}
+            options={priorityOptions}
             placeholder="All priorities"
             label="Filter by priority"
             className={filterSelectClass}
@@ -352,44 +339,38 @@ export default function TasksPage() {
         <KanbanBoard
           tasks={tasks}
           onEdit={setModalTask}
-          onDelete={(task) => void deleteTask(task)}
+          onDelete={setTaskToDelete}
           onAdd={() => setModalTask(null)}
         />
       ) : (
         <TaskTable
           tasks={tasks}
           onEdit={setModalTask}
-          onDelete={(task) => void deleteTask(task)}
+          onDelete={setTaskToDelete}
         />
       )}
 
-      <div className="mt-4 flex items-center justify-between text-[11px] text-slate-500">
-        <button
-          className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 font-medium transition hover:border-brand-200 hover:text-brand-600 disabled:opacity-40"
-          disabled={page <= 1 || loading}
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-        >
-          Previous
-        </button>
-        <span>
-          Page <strong className="text-slate-700">{meta?.page ?? page}</strong>{" "}
-          of <strong className="text-slate-700">{pageCount}</strong>
-        </span>
-        <button
-          className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 font-medium transition hover:border-brand-200 hover:text-brand-600 disabled:opacity-40"
-          disabled={page >= pageCount || loading}
-          onClick={() =>
-            setPage((current) => Math.min(pageCount, current + 1))
-          }
-        >
-          Next
-        </button>
-      </div>
+      <Pagination
+        page={page}
+        pageCount={pageCount}
+        loading={loading}
+        meta={meta}
+        setPage={setPage}
+      />
       {modalTask !== undefined && (
         <TaskModal
           task={modalTask ?? undefined}
           onClose={() => setModalTask(undefined)}
           onSave={save}
+        />
+      )}
+      {taskToDelete && (
+        <ConfirmModal
+          title={`Delete “${taskToDelete.title}”?`}
+          description="This task will be permanently deleted. This action cannot be undone."
+          confirmLabel="Delete task"
+          onClose={() => setTaskToDelete(null)}
+          onConfirm={() => deleteTask(taskToDelete)}
         />
       )}
     </div>

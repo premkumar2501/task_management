@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import SelectField from "./ui/SelectField";
-import type { Task, TaskInput } from "../types";
-import { Modal } from "./ui/Modal";
+import SelectField from "../ui/SelectField";
+import type { Task, TaskInput } from "../../types";
+import { Modal } from "../ui/Modal";
 
 interface TaskModalProps {
   task?: Task;
@@ -153,7 +153,10 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
               Cancel
             </button>
           </Dialog.Close>
-          <button disabled={saving} className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:cursor-wait disabled:opacity-70">
+          <button
+            disabled={saving}
+            className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:cursor-wait disabled:opacity-70"
+          >
             {saving ? "Saving…" : task ? "Save changes" : "Add task"}
           </button>
         </div>
