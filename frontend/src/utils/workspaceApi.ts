@@ -11,8 +11,37 @@ import { PROJECTS, TASKS } from "./apiEndPoints";
 
 const pageLimit = 100;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isPaginatedResponse<T>(value: unknown): value is PaginatedResponse<T> {
+  if (!isRecord(value) || !Array.isArray(value.data) || !isRecord(value.meta)) {
+    return false;
+  }
+
+  return (
+    Number.isInteger(value.meta.total) &&
+    Number.isInteger(value.meta.page) &&
+    Number.isInteger(value.meta.limit) &&
+    Number.isInteger(value.meta.totalPages)
+  );
+}
+
+function getPaginatedResponse<T>(value: unknown): PaginatedResponse<T> | null {
+  if (isPaginatedResponse<T>(value)) return value;
+  if (!isRecord(value) || value.status !== "success" || !isRecord(value.data)) {
+    return null;
+  }
+
+  if (isPaginatedResponse<T>(value.data)) return value.data;
+
+  const projects = value.data.projects;
+  return isPaginatedResponse<T>(projects) ? projects : null;
+}
+
 async function fetchAllPages<T>(path: string): Promise<ApiResult<T[]>> {
-  const firstPage = await apiClient<PaginatedResponse<T>>(
+  const firstPage = await apiClient<unknown>(
     `${path}?page=1&limit=${pageLimit}`,
   );
   if (firstPage.error || !firstPage.data) {
@@ -23,22 +52,19 @@ async function fetchAllPages<T>(path: string): Promise<ApiResult<T[]>> {
     };
   }
 
-  const { data: firstItems, meta } = firstPage.data;
-  if (
-    !Array.isArray(firstItems) ||
-    !meta ||
-    !Number.isInteger(meta.totalPages)
-  ) {
+  const firstPageData = getPaginatedResponse<T>(firstPage.data);
+  if (!firstPageData) {
     return {
       data: null,
       error: "The server returned an invalid list response.",
       status: firstPage.status,
     };
   }
+  const { data: firstItems, meta } = firstPageData;
 
   const pageResults = await Promise.all(
     Array.from({ length: Math.max(0, meta.totalPages - 1) }, (_, index) =>
-      apiClient<PaginatedResponse<T>>(
+      apiClient<unknown>(
         `${path}?page=${index + 2}&limit=${pageLimit}`,
       ),
     ),
@@ -52,14 +78,15 @@ async function fetchAllPages<T>(path: string): Promise<ApiResult<T[]>> {
         status: result.status,
       };
     }
-    if (!Array.isArray(result.data.data)) {
+    const pageData = getPaginatedResponse<T>(result.data);
+    if (!pageData) {
       return {
         data: null,
         error: "The server returned an invalid list response.",
         status: result.status,
       };
     }
-    items.push(...result.data.data);
+    items.push(...pageData.data);
   }
 
   return { data: items, error: null, status: firstPage.status };

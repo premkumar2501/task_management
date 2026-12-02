@@ -11,28 +11,27 @@ import {
 } from "../validators/task.validator.js";
 import { projectIdParamsSchema } from "../validators/project.validator.js";
 import projectController from "./project.controller.js";
+import { successResponse } from "../utils/apiResponse.js";
 
 const createTask: RequestHandler<
   ParamsDictionary,
   unknown,
   CreateTaskInput
 > = async (req, res) => {
-  const user = req.user as { id: string; email: string }
+  const user = req.user as { id: string; email: string };
   const task = await taskService.createTask(user.id, req.body);
-
-  res.status(201).json({ status: "success", data: task });
+  successResponse(res, 201, task);
 };
 
 const fetchTasks: RequestHandler = async (req, res) => {
-  const user = req.user as { id: string; email: string }
+  const user = req.user as { id: string; email: string };
   const filters = taskQuerySchema.parse(req.query);
   const result = await taskService.fetchTasks(user.id, filters);
-
-  res.status(200).json(result);
+  successResponse(res, 200, result);
 };
 
 const getProjectTasks: RequestHandler = async (req, res) => {
-  const user = req.user as { id: string; email: string }
+  const user = req.user as { id: string; email: string };
   const { projectId } = projectIdParamsSchema.parse(req.params);
   await projectController.isProjectExist(projectId, user.id);
   const filters = taskQuerySchema.parse(req.query);
@@ -40,16 +39,14 @@ const getProjectTasks: RequestHandler = async (req, res) => {
     ...filters,
     projectId,
   });
-
-  res.status(200).json(result);
+  successResponse(res, 200, result);
 };
 
 const getTask: RequestHandler = async (req, res) => {
-  const user = req.user as { id: string; email: string }
+  const user = req.user as { id: string; email: string };
   const { taskId } = taskIdParamsSchema.parse(req.params);
   const task = await taskService.getTask(taskId, user.id);
-
-  res.status(200).json({ status: "success", data: task });
+  successResponse(res, 200, task);
 };
 
 const updateTask: RequestHandler<
@@ -57,15 +54,14 @@ const updateTask: RequestHandler<
   unknown,
   UpdateTaskInput
 > = async (req, res) => {
-  const user = req.user as { id: string; email: string }
+  const user = req.user as { id: string; email: string };
   const { taskId } = taskIdParamsSchema.parse(req.params);
   const task = await taskService.updateTask(taskId, user.id, req.body);
-
-  res.status(200).json({ status: "success", data: task });
+  successResponse(res, 200, task);
 };
 
 const deleteTask: RequestHandler = async (req, res) => {
-  const user = req.user as { id: string; email: string }
+  const user = req.user as { id: string; email: string };
   const { taskId } = taskIdParamsSchema.parse(req.params);
 
   await taskService.deleteTask(taskId, user.id);

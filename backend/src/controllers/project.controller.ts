@@ -40,7 +40,7 @@ const createProject: RequestHandler<
 > = async (req, res) => {
   const user = req.user as { id: string; email: string };
   const project = await projectService.createProject(req.body, user.id);
-  successResponse(res, 201, { project });
+  successResponse(res, 201, project);
 };
 
 const fetchProjects: RequestHandler = async (req, res) => {
@@ -48,7 +48,7 @@ const fetchProjects: RequestHandler = async (req, res) => {
   const pagination = projectQuerySchema.parse(req.query);
   const result = await projectService.fetchProjects(user.id, pagination);
 
-  successResponse(res, 200, { projects: result });
+  successResponse(res, 200, result);
 };
 
 const getProject: RequestHandler = async (req, res) => {
@@ -78,7 +78,7 @@ const getProject: RequestHandler = async (req, res) => {
       "You do not have permission to access this project.",
     );
   }
-  successResponse(res, 200, { project });
+  successResponse(res, 200, project);
 };
 
 const updateProject: RequestHandler<
@@ -91,7 +91,7 @@ const updateProject: RequestHandler<
   await isProjectExist(projectId, user.id);
   const project = await projectService.updateProject(projectId, req.body);
 
-  successResponse(res, 200, { project });
+  successResponse(res, 200, project);
 };
 
 const deleteProject: RequestHandler = async (req, res) => {

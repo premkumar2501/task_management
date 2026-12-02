@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { ArrowRight, Check, Eye, EyeOff, Sparkles } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/auth-context";
+import { Toast } from "../components/common/Toast";
 
 interface errorObjType {
   email?: string;
@@ -45,6 +46,10 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
     }
     navigate(destination, { replace: true });
   }
+
+  const dismissToast = useCallback(() => {
+    setErrors({});
+  }, []);
 
   function handleChange(
     event: React.ChangeEvent<HTMLInputElement>,
@@ -130,12 +135,11 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
               : "Good to see you again. Let’s get back to it."}
           </p>
           {errors.form && (
-            <div
-              className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
-              role="alert"
-            >
-              {errors.form}
-            </div>
+            <Toast
+              message={errors.form}
+              type={"error"}
+              onDismiss={dismissToast}
+            />
           )}
           <form onSubmit={submit} className="mt-7 space-y-5" noValidate>
             {isSignup && (
@@ -200,7 +204,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
                 />
                 <button
                   type="button"
-                  className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-brand-600"
+                  className="absolute right-1 top-1/2 grid size-9 -translate-y-[15px] place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-brand-600"
                   onClick={() => setShowPassword((value) => !value)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >

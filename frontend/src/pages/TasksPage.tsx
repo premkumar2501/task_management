@@ -90,53 +90,65 @@ export default function TasksPage() {
       setLoading(true);
       setError("");
 
-      const query = new URLSearchParams({
-        page: String(page),
-        limit: String(pageSize),
-      });
-      if (status) query.set("status", status);
-      if (priority) query.set("priority", priority);
-      if (debounceSearch) query.set("search", debounceSearch);
-      if (dueBefore) query.set("dueBefore", dueBefore);
+      try {
+        const query = new URLSearchParams({
+          page: String(page),
+          limit: String(pageSize),
+        });
+        if (status) query.set("status", status);
+        if (priority) query.set("priority", priority);
+        if (debounceSearch) query.set("search", debounceSearch);
+        if (dueBefore) query.set("dueBefore", dueBefore);
 
-      const [projectResult, taskResult] = await Promise.all([
-        apiClient<ApiEnvelope<ApiProject>>(
-          `${PROJECTS.GET_PROJECTS}/${encodeURIComponent(projectId)}`,
-        ),
-        apiClient<PaginatedResponse<ApiTask>>(
-          `${PROJECTS.GET_PROJECTS}/${encodeURIComponent(projectId)}/tasks?${query}`,
-        ),
-      ]);
-      if (!active) return;
+        const [projectResult, taskResult] = await Promise.all([
+          apiClient<ApiEnvelope<ApiProject>>(
+            `${PROJECTS.GET_PROJECTS}/${encodeURIComponent(projectId)}`,
+          ),
+          apiClient<PaginatedResponse<ApiTask>>(
+            `${PROJECTS.GET_PROJECTS}/${encodeURIComponent(projectId)}/tasks?${query}`,
+          ),
+        ]);
+        if (!active) return;
 
-      if (projectResult.error || !projectResult.data?.data) {
+        const apiProject = projectResult.data?.data;
+        if (projectResult.error || !apiProject) {
+          setProject(null);
+          setError(
+            projectResult.error ??
+              "The server returned an invalid project response.",
+          );
+          setTasks([]);
+          setMeta(null);
+          return;
+        }
+        setProject(mapProject(apiProject));
+
+        if (taskResult.error || !taskResult.data) {
+          setError(
+            taskResult.error ?? "The server returned an invalid task response.",
+          );
+          setTasks([]);
+          setMeta(null);
+          return;
+        }
+
+        setTasks(taskResult.data.data.map(mapTask));
+        setMeta(taskResult.data.meta);
+        const lastPage = Math.max(1, taskResult.data.meta.totalPages);
+        if (page > lastPage) setPage(lastPage);
+      } catch (loadError) {
+        if (!active) return;
         setProject(null);
-        setError(
-          projectResult.error ??
-            "The server returned an invalid project response.",
-        );
         setTasks([]);
         setMeta(null);
-        setLoading(false);
-        return;
-      }
-      setProject(mapProject(projectResult.data.data));
-
-      if (taskResult.error || !taskResult.data) {
         setError(
-          taskResult.error ?? "The server returned an invalid task response.",
+          loadError instanceof Error
+            ? loadError.message
+            : "Unable to load project tasks.",
         );
-        setTasks([]);
-        setMeta(null);
-        setLoading(false);
-        return;
+      } finally {
+        if (active) setLoading(false);
       }
-
-      setTasks(taskResult.data.data.map(mapTask));
-      setMeta(taskResult.data.meta);
-      setLoading(false);
-      const lastPage = Math.max(1, taskResult.data.meta.totalPages);
-      if (page > lastPage) setPage(lastPage);
     }
     void loadProjectTasks();
 
