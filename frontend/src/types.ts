@@ -18,6 +18,7 @@ export interface Task {
   priority: TaskPriority
   dueDate: string
   assignee: string
+  assigneeId: string
 }
 
 export type TaskInput = Omit<Task, 'id' | 'projectId'>

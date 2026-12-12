@@ -118,3 +118,5 @@ export async function fetchAllTasks(): Promise<ApiResult<Task[]>> {
   }
   return { ...result, data: result.data.map(mapTask) };
 }
+
+

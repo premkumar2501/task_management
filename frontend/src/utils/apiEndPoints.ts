@@ -22,3 +22,7 @@ export const TASKS = {
 export const DASHBOARD = {
     STATS: "/dashboard",
 }
+
+export const USER = {
+    FETCH: "/user/fetch"
+}

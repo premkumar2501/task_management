@@ -75,6 +75,7 @@ export function mapTask(task: ApiTask): Task {
     priority: priority[task.priority],
     dueDate: task.dueDate.slice(0, 10),
     assignee: task.assignedTo?.name ?? "",
+    assigneeId: task.assignedTo?.id ?? ""
   };
 }
 

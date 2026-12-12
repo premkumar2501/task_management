@@ -1,15 +1,22 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import SelectField from "../ui/SelectField";
 import type { Task, TaskInput } from "../../types";
 import { Modal } from "../ui/Modal";
+import { USER } from "../../utils/apiEndPoints";
+import { apiClient } from "../../utils/apiClient";
+import { ApiMethods } from "../../utils/constant";
 
 interface TaskModalProps {
   task?: Task;
   onClose: () => void;
   onSave: (task: TaskInput) => Promise<string | null>;
 }
-
+interface Users {
+  id: string
+  name: string
+  email: string
+}
 const emptyTask: TaskInput = {
   title: "",
   description: "",
@@ -17,6 +24,7 @@ const emptyTask: TaskInput = {
   priority: "Medium",
   dueDate: "",
   assignee: "",
+  assigneeId: ""
 };
 
 const inputClass =
@@ -24,6 +32,7 @@ const inputClass =
 const labelClass = "block text-xs font-semibold text-slate-700";
 
 export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
+  console.log(task)
   const [form, setForm] = useState<TaskInput>(
     task
       ? {
@@ -33,14 +42,26 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
           priority: task.priority,
           dueDate: task.dueDate,
           assignee: task.assignee,
+          assigneeId: task.assigneeId
         }
       : emptyTask,
   );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [users, setUsers] = useState<Users[]>([])
 
   function update<K extends keyof TaskInput>(key: K, value: TaskInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function fetchUser(search = undefined) {
+    const queryUrl = search ? search : "";
+    const response = (await apiClient(`${USER.FETCH + queryUrl}`, {
+      method: ApiMethods.GET,
+    })) as { data?: { data: Users[] } };
+    if (response.data) {
+      setUsers(response.data.data)
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -65,6 +86,10 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
       setSaving(false);
     }
   }
+
+  useEffect(() => {
+    fetchUser();
+  }, []);
 
   return (
     <Modal
@@ -95,6 +120,22 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
             className={`${inputClass} resize-y`}
           />
         </label>
+        <label className={labelClass}>
+            Assignee
+            <SelectField
+              value={form.assigneeId}
+              onChange={(value) =>
+                update("assigneeId", value as TaskInput["assigneeId"])
+              }
+              options={(users as Users[]).map((value) => ({
+                value: value.id,
+                label: value.name,
+              }))}
+              placeholder="Assign"
+              label="Assignee"
+              className="mt-2 inline-flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal text-slate-700 outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
+            />
+          </label>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className={labelClass}>
             Status
