@@ -115,6 +115,7 @@ async function fetchTasks(
     ...(Object.keys(dueDateFilter).length > 0
       ? { dueDate: dueDateFilter }
       : {}),
+    ...(filters.assigneeId ? { assignedToId: filters.assigneeId } : {}),
     ...(filters.search
       ? { title: { contains: filters.search, mode: "insensitive" } }
       : {}),

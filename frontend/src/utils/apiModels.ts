@@ -107,6 +107,7 @@ export function toApiTaskInput(
   status: ApiTaskStatus;
   priority: ApiTaskPriority;
   dueDate: string;
+  assignedTo: string
 } {
   return {
     ...(projectId ? { projectId } : {}),
@@ -115,5 +116,6 @@ export function toApiTaskInput(
     status: toApiStatus(input.status),
     priority: toApiPriority(input.priority),
     dueDate: input.dueDate,
+    assignedTo: input.assigneeId
   };
 }

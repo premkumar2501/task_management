@@ -14,7 +14,7 @@ import TaskModal from "../components/tasks/TaskModal";
 import TaskTable from "../components/tasks/TaskTable";
 import ConfirmModal from "../components/ui/ConfirmModal";
 import SelectField from "../components/ui/SelectField";
-import type { Task, TaskInput } from "../types";
+import type { Task, TaskInput, Users } from "../types";
 import { apiClient } from "../utils/apiClient";
 import {
   mapProject,
@@ -29,7 +29,7 @@ import {
 } from "../utils/apiModels";
 import { Toast } from "../components/common/Toast";
 import { PageHeader } from "../components/common/PageHeader";
-import { PROJECTS, TASKS } from "../utils/apiEndPoints";
+import { PROJECTS, TASKS, USER } from "../utils/apiEndPoints";
 import { ApiMethods } from "../utils/constant";
 import { Pagination } from "../components/ui/Pagination";
 import useDebounce from "../hooks/useDebounce";
@@ -75,11 +75,28 @@ export default function TasksPage() {
     undefined,
   );
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+  const [users, setUsers] = useState<Users[]>([]);
+  const [selectUser, setSelectUser] = useState<string>("");
 
   const debounceSearch = useDebounce(search, 300);
   const dismissToast = useCallback(() => {
     setError("");
     setSuccess("");
+  }, []);
+
+  async function fetchUser(search = undefined) {
+    const queryUrl = search ? search : "";
+    const response = (await apiClient(`${USER.FETCH + queryUrl}`, {
+      method: ApiMethods.GET,
+    })) as { data?: { data: Users[] } };
+    if (response.data) {
+      setUsers([{ id: "all", name: "ALL", email: "" }, ...response.data.data]);
+    }
+  }
+
+  useEffect(() => {
+    fetchUser();
+    return () => setUsers([]);
   }, []);
 
   useEffect(() => {
@@ -99,6 +116,7 @@ export default function TasksPage() {
         if (priority) query.set("priority", priority);
         if (debounceSearch) query.set("search", debounceSearch);
         if (dueBefore) query.set("dueBefore", dueBefore);
+        if (selectUser !== "") query.set("assigneeId", selectUser);
 
         const [projectResult, taskResult] = await Promise.all([
           apiClient<ApiEnvelope<ApiProject>>(
@@ -163,6 +181,7 @@ export default function TasksPage() {
     debounceSearch,
     dueBefore,
     refreshKey,
+    selectUser
   ]);
 
   async function save(input: TaskInput): Promise<string | null> {
@@ -297,6 +316,20 @@ export default function TasksPage() {
             options={priorityOptions}
             placeholder="All priorities"
             label="Filter by priority"
+            className={filterSelectClass}
+          />
+          <SelectField
+            value={selectUser}
+            onChange={(value) => {
+              setSelectUser(value === "all" ? "" : value);
+              setPage(1);
+            }}
+            options={(users as Users[]).map((value) => ({
+              value: value.id,
+              label: value.name,
+            }))}
+            placeholder="All users"
+            label="Filter by user"
             className={filterSelectClass}
           />
           <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-slate-400 focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-100">

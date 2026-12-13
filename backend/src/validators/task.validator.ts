@@ -55,6 +55,7 @@ export const taskQuerySchema = z.object({
   search: z.string().trim().min(1).max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
+  assigneeId: z.string().optional()
 });
 
 export const userQuerySchema = z.object({

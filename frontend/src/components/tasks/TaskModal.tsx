@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import SelectField from "../ui/SelectField";
-import type { Task, TaskInput } from "../../types";
+import type { Task, TaskInput, Users } from "../../types";
 import { Modal } from "../ui/Modal";
 import { USER } from "../../utils/apiEndPoints";
 import { apiClient } from "../../utils/apiClient";
@@ -12,11 +12,7 @@ interface TaskModalProps {
   onClose: () => void;
   onSave: (task: TaskInput) => Promise<string | null>;
 }
-interface Users {
-  id: string
-  name: string
-  email: string
-}
+
 const emptyTask: TaskInput = {
   title: "",
   description: "",
@@ -32,7 +28,6 @@ const inputClass =
 const labelClass = "block text-xs font-semibold text-slate-700";
 
 export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
-  console.log(task)
   const [form, setForm] = useState<TaskInput>(
     task
       ? {
@@ -72,6 +67,10 @@ export default function TaskModal({ task, onClose, onSave }: TaskModalProps) {
     }
     if (!form.dueDate) {
       setError("Please choose a due date.");
+      return;
+    }
+    if (!form.assigneeId) {
+      setError("Please assign the task to one member");
       return;
     }
     setSaving(true);
