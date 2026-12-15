@@ -1,11 +1,19 @@
-import { CalendarDays, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+  GripVertical,
+} from "lucide-react";
 import type { Task, TaskStatus } from "../../types";
+import { useState } from "react";
 
 interface KanbanBoardProps {
   tasks: Task[];
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
   onAdd: () => void;
+  updateTaskStatus: (taskId: string, status: TaskStatus) => void;
 }
 
 const columns: { status: TaskStatus }[] = [
@@ -50,16 +58,39 @@ export default function KanbanBoard({
   onEdit,
   onDelete,
   onAdd,
+  updateTaskStatus,
 }: KanbanBoardProps) {
+  const [overStatus, setOverStatus] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
       {columns.map(({ status }) => {
         const columnTasks = tasks.filter((task) => task.status === status);
         return (
           <section
-            className="min-h-60 rounded-2xl border border-slate-200 bg-slate-100/80 p-3"
+            className={`min-h-60 rounded-2xl border p-3 transition ${
+              overStatus === status
+                ? "border-brand-400 bg-brand-50/60"
+                : "border-slate-200 bg-slate-100/80"
+            }`}
             key={status}
             aria-label={`${status} tasks`}
+            onDragOver={(e: any) => {
+              e.preventDefault();
+              setOverStatus(status);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const taskId = e.dataTransfer.getData("taskid");
+              const task = columnTasks.find((task) => task.id === taskId);
+              if (!task) {
+                updateTaskStatus(taskId, status);
+              } else {
+                setOverStatus(null);
+                setDraggingId(null);
+              }
+            }}
           >
             <header className="flex items-center justify-between pb-3">
               <div className="flex items-center gap-2">
@@ -82,8 +113,20 @@ export default function KanbanBoard({
             <div className="space-y-2">
               {columnTasks.map((task) => (
                 <article
-                  className="rounded-xl border border-slate-200/80 bg-white p-3 shadow-sm shadow-slate-900/[0.03]"
+                  className={`rounded-xl border border-slate-200/80 bg-white p-3 shadow-sm ${
+                    draggingId === task.id ? "opacity-50" : ""
+                  }`}
                   key={task.id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("taskid", task.id);
+                    e.dataTransfer.effectAllowed = "move";
+                    setDraggingId(task.id);
+                  }}
+                  onDragEnd={() => {
+                    setOverStatus(null);
+                    setDraggingId(null);
+                  }}
                 >
                   <div className="flex h-7 items-center justify-between">
                     <span
@@ -99,6 +142,7 @@ export default function KanbanBoard({
                       >
                         <MoreHorizontal size={17} />
                       </button>
+
                       <button
                         onClick={() => onDelete(task)}
                         className="grid size-7 place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
@@ -106,6 +150,11 @@ export default function KanbanBoard({
                       >
                         <Trash2 size={14} />
                       </button>
+
+                      <GripVertical
+                        size={17}
+                        className="text-slate-400 cursor-move"
+                      />
                     </div>
                   </div>
                   <button

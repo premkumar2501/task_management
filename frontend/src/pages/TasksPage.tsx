@@ -14,11 +14,12 @@ import TaskModal from "../components/tasks/TaskModal";
 import TaskTable from "../components/tasks/TaskTable";
 import ConfirmModal from "../components/ui/ConfirmModal";
 import SelectField from "../components/ui/SelectField";
-import type { Task, TaskInput, Users } from "../types";
+import type { Task, TaskInput, TaskStatus, Users } from "../types";
 import { apiClient } from "../utils/apiClient";
 import {
   mapProject,
   mapTask,
+  toApiStatus,
   toApiTaskInput,
   type ApiEnvelope,
   type ApiProject,
@@ -181,7 +182,7 @@ export default function TasksPage() {
     debounceSearch,
     dueBefore,
     refreshKey,
-    selectUser
+    selectUser,
   ]);
 
   async function save(input: TaskInput): Promise<string | null> {
@@ -211,6 +212,33 @@ export default function TasksPage() {
     setModalTask(undefined);
     setRefreshKey((current) => current + 1);
     return null;
+  }
+
+  async function updateTaskStatus(taskId: string, status: TaskStatus) {
+    try {
+      const result = await apiClient<ApiEnvelope<ApiTask>>(
+        TASKS.UPDATE(taskId),
+        {
+          method: ApiMethods.PUT,
+          body: {
+            status: toApiStatus(status),
+          },
+        },
+      );
+      if (result.error) return result.error;
+      if (!result.data?.data)
+        return "The server returned an invalid task response.";
+      const updatedTask = mapTask(result.data.data);
+
+      setTasks((current) =>
+        current.map((task) =>
+          task.id === updatedTask.id ? updatedTask : task,
+        ),
+      );
+      setSuccess("Task updated.");
+    } catch (error) {
+      console.error(error)
+    }
   }
 
   async function deleteTask(task: Task): Promise<string | null> {
@@ -386,6 +414,7 @@ export default function TasksPage() {
           onEdit={setModalTask}
           onDelete={setTaskToDelete}
           onAdd={() => setModalTask(null)}
+          updateTaskStatus={updateTaskStatus}
         />
       ) : (
         <TaskTable
